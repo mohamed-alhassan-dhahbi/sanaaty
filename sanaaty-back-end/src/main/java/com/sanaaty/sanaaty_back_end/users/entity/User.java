@@ -32,8 +32,11 @@ public abstract class User {
     @Column(name = "last_name", nullable = false, length = 100)
     private String lastName;
 
-    @Column(name = "password", nullable = false)
-    private String password;
+    @Column(name = "email", unique = true, length = 150)
+    private String email;
+
+    @Column(name = "password-hash", nullable = false)
+    private String passwordHash;
 
     @Column(name = "phone", length = 20, unique = true, nullable = false)
     private String phone;

@@ -13,8 +13,5 @@ import lombok.Setter;
 @Setter
 @NoArgsConstructor
 public class Customer extends User {
-    
-    @Column(name = "email", unique = true, length = 150)
-    private String email;
 
 }

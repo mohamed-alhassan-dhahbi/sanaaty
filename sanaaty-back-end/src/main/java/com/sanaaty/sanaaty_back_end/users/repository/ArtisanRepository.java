@@ -6,11 +6,12 @@ import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.sanaaty.sanaaty_back_end.users.entity.Artisan;
+import com.sanaaty.sanaaty_back_end.users.entity.Customer;
 
 public interface ArtisanRepository extends JpaRepository<Artisan, UUID> {
     
-    Optional<Artisan> findByEmail(String email);
+    Optional<Customer> findByPhone(String phone);
 
-    boolean existsByEmail(String email);    
+    boolean existsByPhone(String phone);   
 
 }

@@ -9,8 +9,8 @@ import com.sanaaty.sanaaty_back_end.users.entity.Customer;
 
 public interface CustomerRepository extends JpaRepository<Customer, UUID> {
     
-    Optional<Customer> findByEmail(String email);
+    Optional<Customer> findByPhone(String phone);
 
-    boolean existsByEmail(String email);
+    boolean existsByPhone(String phone);
 
 }

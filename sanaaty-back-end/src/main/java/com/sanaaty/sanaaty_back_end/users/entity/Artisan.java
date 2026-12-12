@@ -16,9 +16,6 @@ import lombok.Setter;
 @Table(name = "artisans")
 public class Artisan extends User {
     
-    @Column(name = "email", unique = true, length = 150)
-    private String email;
-    
     @Enumerated(EnumType.STRING)
     @Column(name = "verified", nullable = false)
     private VerificationStatus verified = VerificationStatus.PENDING;
