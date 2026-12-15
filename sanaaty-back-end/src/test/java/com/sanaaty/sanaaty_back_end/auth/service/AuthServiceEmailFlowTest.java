@@ -1,0 +1,128 @@
+package com.sanaaty.sanaaty_back_end.auth.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.util.Optional;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+import com.sanaaty.sanaaty_back_end.auth.dto.request.CustomerRegistrationRequest;
+import com.sanaaty.sanaaty_back_end.auth.dto.request.ResetPasswordRequest;
+import com.sanaaty.sanaaty_back_end.auth.dto.request.VerifyEmailRequest;
+import com.sanaaty.sanaaty_back_end.auth.enums.AccountType;
+import com.sanaaty.sanaaty_back_end.auth.enums.EmailOtpPurpose;
+import com.sanaaty.sanaaty_back_end.auth.security.JwtService;
+import com.sanaaty.sanaaty_back_end.users.entity.Customer;
+import com.sanaaty.sanaaty_back_end.users.repository.AdminRepository;
+import com.sanaaty.sanaaty_back_end.users.repository.ArtisanRepository;
+import com.sanaaty.sanaaty_back_end.users.repository.CustomerRepository;
+
+class AuthServiceEmailFlowTest {
+
+    private CustomerRepository customerRepository;
+    private PasswordEncoder passwordEncoder;
+    private JwtService jwtService;
+    private EmailOtpService emailOtpService;
+    private AuthService authService;
+
+    @BeforeEach
+    void setUp() {
+        customerRepository = mock(CustomerRepository.class);
+        passwordEncoder = mock(PasswordEncoder.class);
+        jwtService = mock(JwtService.class);
+        emailOtpService = mock(EmailOtpService.class);
+        authService = new AuthService(
+                customerRepository,
+                mock(ArtisanRepository.class),
+                mock(AdminRepository.class),
+                passwordEncoder,
+                jwtService,
+                mock(AuthenticationManager.class),
+                mock(UserDetailsService.class),
+                emailOtpService);
+    }
+
+    @Test
+    void registrationLeavesCustomerUnverifiedAndDoesNotIssueJwt() {
+        CustomerRegistrationRequest request = new CustomerRegistrationRequest(
+                "Test", "Customer", "customer@example.test", "12345678", "password123");
+        when(customerRepository.save(any(Customer.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(passwordEncoder.encode(request.password())).thenReturn("encoded-password");
+
+        authService.registerCustomer(request);
+
+        var savedCustomer = org.mockito.ArgumentCaptor.forClass(Customer.class);
+        verify(customerRepository).save(savedCustomer.capture());
+        assertFalse(savedCustomer.getValue().isEmailVerified());
+        verify(emailOtpService).issue(
+                savedCustomer.getValue(), AccountType.CUSTOMER, EmailOtpPurpose.EMAIL_VERIFICATION);
+        verify(jwtService, never()).generateAccessToken(any());
+    }
+
+    @Test
+    void validVerificationCodeMarksCustomerEmailVerified() {
+        Customer customer = verifiedAccount(false);
+        when(customerRepository.findByEmail(customer.getEmail())).thenReturn(Optional.of(customer));
+        when(emailOtpService.consume(
+                AccountType.CUSTOMER, customer.getId(), EmailOtpPurpose.EMAIL_VERIFICATION, "12345678"))
+                .thenReturn(true);
+
+        assertTrue(authService.verifyEmail(
+                new VerifyEmailRequest(AccountType.CUSTOMER, customer.getEmail(), "12345678")));
+
+        assertTrue(customer.isEmailVerified());
+        verify(customerRepository).save(customer);
+    }
+
+    @Test
+    void validPasswordResetCodeStoresEncodedNewPassword() {
+        Customer customer = verifiedAccount(true);
+        when(customerRepository.findByEmail(customer.getEmail())).thenReturn(Optional.of(customer));
+        when(emailOtpService.consume(
+                AccountType.CUSTOMER, customer.getId(), EmailOtpPurpose.PASSWORD_RESET, "12345678"))
+                .thenReturn(true);
+        when(passwordEncoder.encode("new-password")).thenReturn("new-encoded-password");
+
+        assertTrue(authService.resetPassword(new ResetPasswordRequest(
+                AccountType.CUSTOMER, customer.getEmail(), "12345678", "new-password")));
+
+        assertEquals("new-encoded-password", customer.getPasswordHash());
+        verify(customerRepository).save(customer);
+    }
+
+    @Test
+    void unverifiedCustomerCannotResetPassword() {
+        Customer customer = verifiedAccount(false);
+        when(customerRepository.findByEmail(customer.getEmail())).thenReturn(Optional.of(customer));
+
+        assertFalse(authService.resetPassword(new ResetPasswordRequest(
+                AccountType.CUSTOMER, customer.getEmail(), "12345678", "new-password")));
+
+        verify(emailOtpService, never()).consume(
+                eq(AccountType.CUSTOMER), eq(customer.getId()), eq(EmailOtpPurpose.PASSWORD_RESET), any());
+        verify(customerRepository, never()).save(any(Customer.class));
+    }
+
+    private Customer verifiedAccount(boolean emailVerified) {
+        Customer customer = new Customer();
+        customer.setId(UUID.randomUUID());
+        customer.setEmail("customer@example.test");
+        customer.setEmailVerified(emailVerified);
+        customer.setPasswordHash("old-encoded-password");
+        return customer;
+    }
+}

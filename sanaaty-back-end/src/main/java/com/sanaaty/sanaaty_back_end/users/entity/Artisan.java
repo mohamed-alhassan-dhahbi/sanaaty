@@ -3,6 +3,7 @@ package com.sanaaty.sanaaty_back_end.users.entity;
 import com.sanaaty.sanaaty_back_end.users.enums.VerificationStatus;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
@@ -13,6 +14,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
+@Entity
 @Table(name = "artisans")
 public class Artisan extends User {
     

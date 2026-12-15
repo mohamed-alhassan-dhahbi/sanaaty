@@ -35,7 +35,10 @@ public abstract class User {
     @Column(name = "email", unique = true, length = 150)
     private String email;
 
-    @Column(name = "password-hash", nullable = false)
+    @Column(name = "email_verified", nullable = false)
+    private boolean emailVerified = true;
+
+    @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
 
     @Column(name = "phone", length = 20, unique = true, nullable = false)

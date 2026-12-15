@@ -1,5 +1,6 @@
 package com.sanaaty.sanaaty_back_end.auth.dto.request;
 
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -14,6 +15,10 @@ public record ArtisanRegistrationRequest(
     @NotBlank(message = "Last name is required")
     @Size(max = 100)
     String lastName,
+
+    @NotBlank(message = "Email is required")
+    @Email
+    String email,
 
     @NotBlank(message = "Phone number is required")
     @Pattern(regexp = "^(\\+216)?[0-9]{8}$")

@@ -28,6 +28,8 @@ sanaaty/
 │   └── db/
 │       └── init/
 │           └── 01-postgis.sql
+├── sanaaty-back-end/
+│   └── src/main/resources/db/migration/  # Flyway migrations
 ├── .env.example
 ├── .gitignore
 └── README.md
@@ -85,10 +87,20 @@ SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/sanaaty_db
 SPRING_DATASOURCE_USERNAME=sanaaty_user
 SPRING_DATASOURCE_PASSWORD=your_secure_password
 
-SPRING_JPA_HIBERNATE_DDL_AUTO=update
+SPRING_JPA_HIBERNATE_DDL_AUTO=validate
 ```
 
 **Important:** The PostgreSQL credentials must match the Spring Boot datasource credentials.
+
+Configure `JWT_SECRET` with a Base64-encoded key of at least 256 bits. Configure
+`SPRING_MAIL_*` with an SMTP server reachable from the backend container; the example
+uses localhost on port 1025 and does not provide an SMTP server itself. Real email
+verification and password recovery require a working SMTP configuration.
+
+Customer and artisan registration now returns HTTP 202 and sends an eight-digit email
+verification code. The frontend must ask the user to verify the email before login;
+registration no longer returns an access token. The code expires after 10 minutes,
+and password recovery uses the same email delivery setup.
 
 Never commit your `.env` file to Git.
 
@@ -106,10 +118,17 @@ Docker Compose will:
 
 1. Build the Spring Boot application.
 2. Start PostgreSQL with PostGIS.
-3. Initialize the database.
+3. Initialize the PostGIS extension.
 4. Wait for PostgreSQL to become healthy.
-5. Start the Spring Boot backend.
+5. Apply versioned database migrations with Flyway, then start Spring Boot.
 6. Start the Next.js frontend.
+
+On an empty database Flyway applies the versioned migrations starting with
+`V1__initial_schema.sql`. A non-empty legacy database without Flyway history is
+baselined at version 1 to preserve its data; Flyway does not apply V1 to that
+database, but subsequent migrations (such as V2) still run. Before first
+startup against an existing database, back it up and confirm its schema
+matches V1.
 
 ### 4. Access the applications
 
