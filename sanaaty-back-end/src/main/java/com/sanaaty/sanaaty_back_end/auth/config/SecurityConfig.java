@@ -58,6 +58,7 @@ public class SecurityConfig {
                     "/api/auth/email/resend",
                     "/api/auth/password/forgot",
                     "/api/auth/password/reset").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/artisans", "/api/artisans/*").permitAll()
                 .anyRequest().authenticated()
             )
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);

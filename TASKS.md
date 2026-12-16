@@ -31,19 +31,19 @@
 - [x] **T2.3** — Réinitialisation mot de passe + vérification e-mail. *(springboot-expert)* — **Vérifiée le 2026-12-15.** OTP e-mail via SMTP, connexion bloquée avant vérification, récupération du mot de passe ; tests backend réussis.
 - [x] **T2.4** — Rôles & permissions côté serveur (visiteur, client, artisan, boutique/vendeur, admin), matrice rôle × ressource × action. *(security-engineer)* — **Vérifiée le 2026-12-15.** Routes publiques d'authentification limitées, contrôles par rôle activés, rôle vendeur dérivé d'une boutique liée au compte client ; tests d'accès 401/403 et autorités réussis.
 - [x] **T2.5** — Profil personnel : consulter/modifier infos autorisées, désactivation/suppression. *(springboot-expert)* — **Vérifiée le 2026-12-15.** Endpoints `/api/users/me`, modification avec revalidation OTP si l'e-mail change, désactivation logique et tests des permissions/profils. Suppression physique non activée sans règle de conservation des données.
-- [ ] **T2.6** — Tests auth : identifiants invalides, compte suspendu, accès refusés (AC-02, AC-17). *(testing-qa-engineer)*  
+- [x] **T2.6** — Tests auth : identifiants invalides, compte suspendu, accès refusés (AC-02, AC-17). *(testing-qa-engineer)* — **Vérifiée le 2026-12-16.** Tests d'identifiants invalides, compte suspendu et autorisations 401/403 validés ; intégration MockMvc exécutée dans la suite complète sur PostgreSQL 18 temporaire (54 tests, 0 échec).
 
 ---
 
 ## Phase 3 — Artisans & services
 
-- [ ] **T3.1** — Catalogue métiers/spécialités : CRUD admin, activation/désactivation, catégories. *(springboot-expert)*  
-- [ ] **T3.2** — Profil artisan : création/édition (métier, spécialités, services, zone, photos, horaires), statut de vérification. *(springboot-expert)*  
-- [ ] **T3.3** — Fiche publique artisan + DTO public sans coordonnées privées. *(springboot-expert, security-engineer)*  
-- [ ] **T3.4** — Recherche artisans par métier/spécialité/mots-clés/ville, pagination. *(springboot-expert, intelligent-search-engineer)*  
-- [ ] **T3.5** — Demande de service : création client (description, lieu, période, photos), historique client. *(springboot-expert)*  
-- [ ] **T3.6** — Gestion artisan des demandes : statuts nouvelle → consultée → acceptée/refusée/clôturée/annulée. *(springboot-expert)* — *AC-03, AC-09*  
-- [ ] **T3.7** — Tests : parcours artisan, transitions d'état, tentative de contact visiteur. *(testing-qa-engineer)*  
+- [x] **T3.1** — Catalogue métiers/spécialités : CRUD admin, activation/désactivation, catégories. *(springboot-expert)* — **Vérifiée le 2026-12-16.** Catalogue public des métiers/spécialités actifs et CRUD admin protégé par rôle ; le modèle retenu reste métier → spécialités, les catégories produits sont reportées à T4.2. 7 tests unitaires et le test d'autorisation MockMvc ont réussi dans la suite complète avec PostgreSQL temporaire.
+- [x] **T3.2** — Profil artisan : création/édition (métier, spécialités, services, zone, photos, horaires), statut de vérification. *(springboot-expert)* — **Vérifiée le 2026-12-16.** Profil privé géré par l’artisan connecté : métier principal, spécialités, services, zones textuelles et horaires ; statut de vérification modifiable uniquement par admin. Upload de photos reporté au choix d’un stockage. Migration V4 et suite complète réussie : 54 tests, 0 échec sur PostgreSQL 18 temporaire.
+- [x] **T3.3** — Fiche publique artisan + DTO public sans coordonnées privées. *(springboot-expert, security-engineer)* — **Vérifiée le 2026-12-16.** `GET /api/artisans/{artisanId}` est public pour les comptes actifs ; DTO sans e-mail ni téléphone, avec métier/spécialités actifs, services, zones textuelles et horaires. Tests complets : 59 réussis, 0 échec avec PostgreSQL 18 temporaire.
+- [x] **T3.4** — Recherche artisans par métier/spécialité/mots-clés/ville, pagination. *(springboot-expert, intelligent-search-engineer)* — **Vérifiée le 2026-12-16.** Recherche publique avec filtres combinés, mots-clés dans les champs professionnels publics, ville partielle insensible à la casse, tri par pertinence et pagination (`page=0`, taille 20 par défaut, max 100). Suite complète : 64 tests, 0 échec sur PostgreSQL 18 temporaire.
+- [x] **T3.5** — Demande de service : création client (description, lieu, période, photos), historique client. *(springboot-expert)* — **Vérifiée le 2026-12-16.** Création et historique client protégés, lieu privé, période facultative en dates, statut initial `NEW` ; migration V5. Upload photo différé jusqu’au choix du stockage. Suite complète : 72 tests, 0 échec sur PostgreSQL 18 temporaire.
+- [x] **T3.6** — Gestion artisan des demandes : statuts nouvelle → consultée → acceptée/refusée/clôturée/annulée. *(springboot-expert)* — *AC-03, AC-09* — **Vérifiée le 2026-12-16.** Consultation et transitions protégées par rôle/propriété ; annulation possible par le client ou l’artisan tant que la demande est active. Suite complète : 79 tests, 0 échec sur PostgreSQL 18 temporaire.
+- [x] **T3.7** — Tests : parcours artisan, transitions d'état, tentative de contact visiteur. *(testing-qa-engineer)* — **Vérifiée le 2026-12-16.** Tests des rôles et routes artisan, des transitions terminales, et de l’absence de téléphone/e-mail/WhatsApp dans la fiche publique. L’endpoint de contact n’existe pas encore ; son test d’accès sera ajouté en T5.1. Suite complète : 81 tests, 0 échec sur PostgreSQL 18 temporaire.
 
 ---
 

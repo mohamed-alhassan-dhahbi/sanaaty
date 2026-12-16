@@ -2,12 +2,14 @@ package com.sanaaty.sanaaty_back_end.auth.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.Optional;
@@ -16,10 +18,13 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.sanaaty.sanaaty_back_end.auth.dto.request.CustomerRegistrationRequest;
+import com.sanaaty.sanaaty_back_end.auth.dto.request.LoginRequest;
 import com.sanaaty.sanaaty_back_end.auth.dto.request.ResetPasswordRequest;
 import com.sanaaty.sanaaty_back_end.auth.dto.request.VerifyEmailRequest;
 import com.sanaaty.sanaaty_back_end.auth.enums.AccountType;
@@ -36,6 +41,8 @@ class AuthServiceEmailFlowTest {
     private PasswordEncoder passwordEncoder;
     private JwtService jwtService;
     private EmailOtpService emailOtpService;
+    private AuthenticationManager authenticationManager;
+    private UserDetailsService userDetailsService;
     private AuthService authService;
 
     @BeforeEach
@@ -44,15 +51,29 @@ class AuthServiceEmailFlowTest {
         passwordEncoder = mock(PasswordEncoder.class);
         jwtService = mock(JwtService.class);
         emailOtpService = mock(EmailOtpService.class);
+        authenticationManager = mock(AuthenticationManager.class);
+        userDetailsService = mock(UserDetailsService.class);
         authService = new AuthService(
                 customerRepository,
                 mock(ArtisanRepository.class),
                 mock(AdminRepository.class),
                 passwordEncoder,
                 jwtService,
-                mock(AuthenticationManager.class),
-                mock(UserDetailsService.class),
+                authenticationManager,
+                userDetailsService,
                 emailOtpService);
+    }
+
+    @Test
+    void invalidCredentialsAreRejectedBeforeIssuingAnAccessToken() {
+        when(authenticationManager.authenticate(any(Authentication.class)))
+                .thenThrow(new BadCredentialsException("Invalid credentials"));
+
+        assertThrows(BadCredentialsException.class,
+                () -> authService.login(new LoginRequest("customer@example.test", "wrong-password")));
+
+        verify(authenticationManager).authenticate(any(Authentication.class));
+        verifyNoInteractions(userDetailsService, jwtService);
     }
 
     @Test

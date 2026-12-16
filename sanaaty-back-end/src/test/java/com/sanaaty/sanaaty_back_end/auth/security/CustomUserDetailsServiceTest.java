@@ -71,6 +71,20 @@ class CustomUserDetailsServiceTest {
     }
 
     @Test
+    void suspendedAccountIsEnabledButLocked() {
+        Customer customer = customer();
+        customer.setStatus(UserStatus.SUSPENDED);
+        CustomerRepository customers = mock(CustomerRepository.class);
+        when(customers.findByPhone(customer.getPhone())).thenReturn(Optional.of(customer));
+
+        UserDetails user = service(customers, mock(ShopRepository.class))
+                .loadUserByUsername(customer.getPhone());
+
+        assertTrue(user.isEnabled());
+        assertFalse(user.isAccountNonLocked());
+    }
+
+    @Test
     void simpleCustomerHasNoSellerAuthority() {
         Customer customer = customer();
         CustomerRepository customers = mock(CustomerRepository.class);

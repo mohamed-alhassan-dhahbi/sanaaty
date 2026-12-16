@@ -76,18 +76,26 @@ class DatabaseMigrationTest {
             try (ResultSet tables = statement.executeQuery(
                     "SELECT to_regclass('" + SCHEMA + ".customers'), to_regclass('" + SCHEMA
                             + ".artisans'), to_regclass('" + SCHEMA + ".trades'), "
-                            + "to_regclass('" + SCHEMA + ".products')")) {
+                    + "to_regclass('" + SCHEMA + ".products'), to_regclass('" + SCHEMA
+                    + ".artisan_specialties'), to_regclass('" + SCHEMA
+                    + ".artisan_services'), to_regclass('" + SCHEMA
+                    + ".artisan_service_areas'), to_regclass('" + SCHEMA
+                    + ".artisan_opening_hours')")) {
                 tables.next();
                 assertNotNull(tables.getString(1));
                 assertNotNull(tables.getString(2));
                 assertNotNull(tables.getString(3));
                 assertNotNull(tables.getString(4));
+                assertNotNull(tables.getString(5));
+                assertNotNull(tables.getString(6));
+                assertNotNull(tables.getString(7));
+                assertNotNull(tables.getString(8));
             }
             try (ResultSet history = statement.executeQuery(
                     "SELECT MAX(version::integer) FROM " + SCHEMA
                             + ".flyway_schema_history WHERE type = 'SQL' AND success")) {
                 history.next();
-                assertEquals(3, history.getInt(1));
+                assertEquals(5, history.getInt(1));
             }
             try (ResultSet passwordColumn = statement.executeQuery(
                     "SELECT COUNT(*) FROM information_schema.columns "
@@ -102,6 +110,15 @@ class DatabaseMigrationTest {
                             + "' AND table_name = 'customers' AND column_name = 'email_verified'")) {
                 verificationColumn.next();
                 assertEquals(1, verificationColumn.getInt(1));
+            }
+            try (ResultSet requestColumns = statement.executeQuery(
+                    "SELECT COUNT(*) FROM information_schema.columns "
+                            + "WHERE table_schema = '" + SCHEMA
+                            + "' AND table_name = 'service_requests' "
+                            + "AND column_name IN ('location_city', 'location_area', "
+                            + "'location_directions', 'preferred_start_date', 'preferred_end_date')")) {
+                requestColumns.next();
+                assertEquals(5, requestColumns.getInt(1));
             }
         }
     }
@@ -139,6 +156,18 @@ class DatabaseMigrationTest {
             try (ResultSet migration = statement.executeQuery(
                     "SELECT COUNT(*) FROM " + SCHEMA
                             + ".flyway_schema_history WHERE type = 'SQL' AND version = '3'")) {
+                migration.next();
+                assertEquals(1, migration.getInt(1));
+            }
+            try (ResultSet migration = statement.executeQuery(
+                    "SELECT COUNT(*) FROM " + SCHEMA
+                            + ".flyway_schema_history WHERE type = 'SQL' AND version = '4'")) {
+                migration.next();
+                assertEquals(1, migration.getInt(1));
+            }
+            try (ResultSet migration = statement.executeQuery(
+                    "SELECT COUNT(*) FROM " + SCHEMA
+                            + ".flyway_schema_history WHERE type = 'SQL' AND version = '5'")) {
                 migration.next();
                 assertEquals(1, migration.getInt(1));
             }
