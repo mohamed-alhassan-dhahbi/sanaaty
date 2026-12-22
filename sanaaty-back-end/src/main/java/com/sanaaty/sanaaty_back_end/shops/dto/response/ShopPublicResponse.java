@@ -12,21 +12,54 @@ public record ShopPublicResponse(
         SellerType sellerType,
         String tradeName,
         String description,
+        String publicAddress,
         String city,
         boolean verified,
         ShopVerificationStatus verificationStatus,
-        Instant createdAt
+        Instant createdAt,
+        Double distanceKm
 ) {
 
+    public ShopPublicResponse(
+            UUID id,
+            SellerType sellerType,
+            String tradeName,
+            String description,
+            String city,
+            boolean verified,
+            ShopVerificationStatus verificationStatus,
+            Instant createdAt) {
+        this(id, sellerType, tradeName, description, null, city, verified, verificationStatus, createdAt, null);
+    }
+
+    public ShopPublicResponse(
+            UUID id,
+            SellerType sellerType,
+            String tradeName,
+            String description,
+            String publicAddress,
+            String city,
+            boolean verified,
+            ShopVerificationStatus verificationStatus,
+            Instant createdAt) {
+        this(id, sellerType, tradeName, description, publicAddress, city, verified, verificationStatus, createdAt, null);
+    }
+
     public static ShopPublicResponse from(Shop shop) {
+        return from(shop, null);
+    }
+
+    public static ShopPublicResponse from(Shop shop, Double distanceKm) {
         return new ShopPublicResponse(
                 shop.getId(),
                 shop.getSellerType(),
                 shop.getTradeName(),
                 shop.getDescription(),
+                shop.getPublicAddress(),
                 shop.getCity(),
                 shop.isVerified(),
                 shop.getVerificationStatus(),
-                shop.getCreatedAt());
+                shop.getCreatedAt(),
+                distanceKm);
     }
 }

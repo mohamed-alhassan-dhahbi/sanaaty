@@ -57,13 +57,25 @@ CREATE TABLE IF NOT EXISTS products (
     shop_id UUID REFERENCES shops(id) ON DELETE SET NULL,
     category_id UUID NOT NULL REFERENCES product_categories(id),
     name VARCHAR(200) NOT NULL,
+    brand VARCHAR(100),
     description TEXT,
     price_dt NUMERIC(12,2) NOT NULL CHECK (price_dt >= 0),
     condition VARCHAR(20) NOT NULL CHECK (condition IN ('NEUF', 'OCCASION')),
     publication_status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE' CHECK (publication_status IN ('ACTIVE','PAUSED','SOLD','HIDDEN','DELETED')),
-    availability_status VARCHAR(20) NOT NULL DEFAULT 'IN_STOCK' CHECK (availability_status IN ('IN_STOCK','LOW_STOCK','ON_ORDER','RUPTURE')),
+    availability_status VARCHAR(20) NOT NULL DEFAULT 'IN_STOCK' CHECK (availability_status IN ('IN_STOCK','LOW_STOCK','ON_ORDER','OUT_OF_STOCK')),
     moderation_status VARCHAR(20) NOT NULL DEFAULT 'NORMAL' CHECK (moderation_status IN ('NORMAL','REPORTED','UNDER_REVIEW','REJECTED')),
     is_sponsored BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS product_images (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    storage_path VARCHAR(500) NOT NULL,
+    original_filename VARCHAR(255),
+    content_type VARCHAR(100) NOT NULL,
+    size_bytes BIGINT NOT NULL CHECK (size_bytes > 0),
+    sort_order INTEGER NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -81,12 +93,40 @@ CREATE TABLE IF NOT EXISTS service_requests (
 -- 6. Favoris
 CREATE TABLE IF NOT EXISTS favorites (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    customer_id UUID NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+    customer_id UUID REFERENCES customers(id) ON DELETE CASCADE,
+    artisan_owner_id UUID REFERENCES artisans(id) ON DELETE CASCADE,
     product_id UUID REFERENCES products(id) ON DELETE CASCADE,
     shop_id UUID REFERENCES shops(id) ON DELETE CASCADE,
     artisan_id UUID REFERENCES artisans(id) ON DELETE CASCADE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (num_nonnulls(customer_id, artisan_owner_id) = 1),
+    CHECK (num_nonnulls(product_id, shop_id, artisan_id) = 1)
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_favorites_customer_product
+    ON favorites (customer_id, product_id)
+    WHERE customer_id IS NOT NULL AND product_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_favorites_customer_shop
+    ON favorites (customer_id, shop_id)
+    WHERE customer_id IS NOT NULL AND shop_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_favorites_customer_artisan
+    ON favorites (customer_id, artisan_id)
+    WHERE customer_id IS NOT NULL AND artisan_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_favorites_artisan_owner_product
+    ON favorites (artisan_owner_id, product_id)
+    WHERE artisan_owner_id IS NOT NULL AND product_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_favorites_artisan_owner_shop
+    ON favorites (artisan_owner_id, shop_id)
+    WHERE artisan_owner_id IS NOT NULL AND shop_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_favorites_artisan_owner_target_artisan
+    ON favorites (artisan_owner_id, artisan_id)
+    WHERE artisan_owner_id IS NOT NULL AND artisan_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_favorites_customer_created
+    ON favorites (customer_id, created_at DESC)
+    WHERE customer_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_favorites_artisan_owner_created
+    ON favorites (artisan_owner_id, created_at DESC)
+    WHERE artisan_owner_id IS NOT NULL;
 
 -- 7. Signalements
 CREATE TABLE IF NOT EXISTS reports (

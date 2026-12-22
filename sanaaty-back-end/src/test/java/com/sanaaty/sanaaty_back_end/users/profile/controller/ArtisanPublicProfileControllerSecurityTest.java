@@ -22,6 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.sanaaty.sanaaty_back_end.auth.config.SecurityConfig;
 import com.sanaaty.sanaaty_back_end.auth.security.JwtAuthenticationFilter;
 import com.sanaaty.sanaaty_back_end.auth.security.JwtService;
+import com.sanaaty.sanaaty_back_end.internal.security.InternalServiceAuthFilter;
 import com.sanaaty.sanaaty_back_end.users.dto.response.ArtisanPublicResponse;
 import com.sanaaty.sanaaty_back_end.users.enums.VerificationStatus;
 import com.sanaaty.sanaaty_back_end.users.profile.service.ArtisanProfileService;
@@ -29,7 +30,7 @@ import com.sanaaty.sanaaty_back_end.users.search.dto.ArtisanSearchPageResponse;
 import com.sanaaty.sanaaty_back_end.users.search.service.ArtisanSearchService;
 
 @WebMvcTest(ArtisanPublicProfileController.class)
-@Import({SecurityConfig.class, ArtisanPublicProfileController.class, JwtAuthenticationFilter.class})
+@Import({SecurityConfig.class, ArtisanPublicProfileController.class, JwtAuthenticationFilter.class, InternalServiceAuthFilter.class})
 class ArtisanPublicProfileControllerSecurityTest {
 
     @Autowired

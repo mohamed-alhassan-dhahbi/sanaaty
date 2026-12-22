@@ -17,8 +17,21 @@ public record ArtisanProfileResponse(
         List<ArtisanServiceResponse> services,
         List<ArtisanServiceAreaResponse> serviceAreas,
         List<ArtisanOpeningHourResponse> openingHours,
-        VerificationStatus verificationStatus
+        VerificationStatus verificationStatus,
+        Double latitude,
+        Double longitude
 ) {
+
+    public ArtisanProfileResponse(
+            UUID artisanId,
+            TradeResponse trade,
+            List<SpecialtyResponse> specialties,
+            List<ArtisanServiceResponse> services,
+            List<ArtisanServiceAreaResponse> serviceAreas,
+            List<ArtisanOpeningHourResponse> openingHours,
+            VerificationStatus verificationStatus) {
+        this(artisanId, trade, specialties, services, serviceAreas, openingHours, verificationStatus, null, null);
+    }
 
     public static ArtisanProfileResponse from(Artisan artisan) {
         return new ArtisanProfileResponse(
@@ -42,6 +55,8 @@ public record ArtisanProfileResponse(
                                 openingHour.getDayOfWeek().getValue()))
                         .map(ArtisanOpeningHourResponse::from)
                         .toList(),
-                artisan.getVerified());
+                artisan.getVerified(),
+                artisan.getLatitude(),
+                artisan.getLongitude());
     }
 }

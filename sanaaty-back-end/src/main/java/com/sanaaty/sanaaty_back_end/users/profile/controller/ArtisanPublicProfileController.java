@@ -33,9 +33,16 @@ public class ArtisanPublicProfileController {
             @RequestParam(required = false) UUID specialtyId,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String city,
+            @RequestParam(required = false) Double latitude,
+            @RequestParam(required = false) Double longitude,
+            @RequestParam(required = false) Double radiusKm,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return artisanSearchService.search(tradeId, specialtyId, keyword, city, page, size);
+        if (latitude == null && longitude == null && radiusKm == null) {
+            return artisanSearchService.search(tradeId, specialtyId, keyword, city, page, size);
+        }
+        return artisanSearchService.search(
+                tradeId, specialtyId, keyword, city, latitude, longitude, radiusKm, page, size);
     }
 
     @GetMapping("/{artisanId}")

@@ -1,10 +1,10 @@
 # Guide de transmission (Handoff) — Sana3ty
 
-> Mise à jour : 2026-12-16. Ce document résume les changements vérifiés et les points de reprise pour le binôme.
+> Mise à jour : 2026-12-22. Ce document résume les changements vérifiés et les points de reprise pour le binôme.
 
 ## Architecture et emplacement des modules
 
-- Backend métier et source de vérité : `sanaaty-back-end/` (Spring Boot, Java 21).
+- Backend métier et source de vérité : `sanaaty-back-end/` (Spring Boot, Java 25).
 - Migrations PostgreSQL : `sanaaty-back-end/src/main/resources/db/migration/`.
 - Initialisation PostgreSQL/PostGIS : `infrastructure/db/init/` ; seul `01-postgis.sql` est monté par Docker Compose. `02-schema-metier.sql` est conservé comme référence historique, pas exécuté.
 - Frontend web : `sanaaty-front-end/` (Next.js).
@@ -95,6 +95,177 @@
   - L’endpoint métier de contact privé n’existe pas encore (T5.1) ; son refus aux visiteurs sera testé quand cette route sera implémentée. Ce test n’est pas simulé sur une route inexistante.
   - Suite complète après T3.7 : **81 tests, 0 échec**, `mvnw.cmd clean test` avec PostgreSQL 18 temporaire.
 
+- **T4.1 — Profil boutique/vendeur : terminée.**
+  - La migration V6 rend `owner_customer_id` nullable, ajoute `owner_artisan_id`, garantit l’unicité de chaque propriétaire et impose qu’une boutique appartient exactement à un client ou à un artisan.
+  - `PUT /api/shops/me` crée ou remplace la page boutique du compte authentifié ; `GET /api/shops/me` expose les champs privés réservés au propriétaire. Les rôles `CUSTOMER` et `ARTISAN` sont acceptés, sans rôle boutique distinct.
+  - `GET /api/shops/{shopId}` reste public et utilise `ShopPublicResponse`, qui exclut adresse privée, téléphone et e-mail. Une boutique suspendue n’est pas publiée.
+  - Le `SELLER` est désormais accordé à un client ou à un artisan propriétaire d’une boutique lors du chargement du compte.
+  - Suite complète après T4.1 : **87 tests, 0 échec**, exécutés sur PostgreSQL/PostGIS temporaire via Maven dans Docker.
+
+- **T4.2 — Catégories produits : terminée.**
+  - `GET /api/product-categories` expose publiquement les catégories actives. Les sous-catégories sont masquées si leur parent ou un parent supérieur est inactif.
+  - `GET/POST/PATCH/PUT/DELETE /api/admin/product-categories` gèrent le catalogue réservé aux administrateurs. Les PATCH utilisent `/activation` avec `{ "active": true|false }`.
+  - Chaque catégorie accepte un `parentId` optionnel. Les doublons sont refusés sous le même parent, les catégories racines sont uniques sans distinction de casse, les déplacements créant un cycle sont refusés et une catégorie ayant des sous-catégories ne peut pas être supprimée.
+  - La migration V7 ajoute les index du parent et de l’état actif ainsi qu’une contrainte d’unicité insensible à la casse pour les catégories racines.
+  - Suite complète après T4.2 : **95 tests, 0 échec**, exécutés sur PostgreSQL/PostGIS temporaire via Maven dans Docker.
+
+- **T4.3 — Publication produit : terminée.**
+  - `POST /api/products` accepte un objet multipart `product` et jusqu’à 10 fichiers `photos`. L’objet contient nom, description, catégorie, prix DT, état NEUF/OCCASION et disponibilité.
+  - Un client ou artisan peut publier uniquement depuis une boutique lui appartenant ; aucun `sellerId` ni `shopId` n’est accepté en entrée.
+  - Les catégories doivent exister, être actives, et avoir tous leurs parents actifs. La publication démarre à `ACTIVE`, la modération à `NORMAL` et le sponsorat à `false`.
+  - Les photos sont stockées localement sous `APP_PRODUCTS_UPLOAD_DIR` (défaut `uploads/products`), limitées à JPEG/PNG/WebP, 5 Mo chacune, avec détection de signature et métadonnées persistées en V8.
+  - Les anciennes disponibilités `RUPTURE` sont converties en `OUT_OF_STOCK` par V8 ; la contrainte PostgreSQL est remplacée après la conversion. Les fichiers sont servis sur `GET /api/products/{productId}/photos/{photoId}` ; la route est publique.
+  - `ProductServiceTest` et `DatabaseMigrationTest` réussissent ; suite backend complète après T4.4 : **100 tests, 0 échec**, exécutée avec Java 21 et PostgreSQL 16 temporaire via Docker.
+
+- **T4.4 — États produit distincts : terminée.**
+  - La publication (`ACTIVE`, `PAUSED`, `SOLD`, `HIDDEN`, `DELETED`), la disponibilité (`IN_STOCK`, `LOW_STOCK`, `ON_ORDER`, `OUT_OF_STOCK`) et la modération (`NORMAL`, `REPORTED`, `UNDER_REVIEW`, `REJECTED`) sont stockées dans des colonnes et enums indépendants.
+  - Les contraintes SQL existantes limitent les valeurs de chaque état ; V8 migre l’ancienne valeur `RUPTURE` vers `OUT_OF_STOCK`.
+  - `DatabaseMigrationTest.productStatusesRemainIndependent` confirme qu’une modification du statut de publication ne change pas la disponibilité ni la modération. Suite backend complète : **100 tests, 0 échec**.
+
+- **T4.5 — Gestion vendeur des produits : terminée.**
+  - `GET /api/products/me` liste les annonces du vendeur authentifié. `PUT /api/products/{productId}` modifie les champs produit sans permettre de changer le statut de publication ou de modération.
+  - `PATCH /api/products/{productId}/pause` accepte ACTIVE → PAUSED ; `/reactivate` accepte PAUSED → ACTIVE ; `/mark-sold` accepte ACTIVE ou PAUSED → SOLD. La disponibilité reste indépendante et inchangée lors du marquage vendu.
+  - La réactivation est refusée pour les annonces UNDER_REVIEW ou REJECTED, mais reste possible pour REPORTED conformément à la règle qu’un signalement ne masque pas automatiquement une annonce.
+  - `POST /api/products/{productId}/photos` ajoute des photos individuellement (limite totale de 10) ; `DELETE /api/products/{productId}/photos/{photoId}` les retire. Les fichiers ajoutés sont nettoyés si leur persistance échoue.
+  - Toutes les opérations de gestion utilisent des requêtes filtrées sur le propriétaire ; une annonce appartenant à un autre compte répond 404. Suite backend complète : **106 tests, 0 échec**, Java 21 et PostgreSQL 16 temporaire via Docker.
+
+- **T4.6 — Catalogue public des produits : terminée.**
+  - `GET /api/products` est accessible sans authentification. Paramètres : `keyword`, `categoryId`, `minimumPrice`, `maximumPrice`, `condition`, `brand`, `availability`, `sellerType`, `city`, `sort`, `page` et `size`.
+  - Le mot-clé recherche dans le nom, la description, la marque, le nom de catégorie et le nom de boutique ; la ville et la marque acceptent une correspondance partielle insensible à la casse. Les caractères `%`, `_` et `!` des recherches textuelles sont échappés.
+  - Les tris sont `RELEVANCE`, `NEWEST`, `PRICE_ASC`, `PRICE_DESC` et `NAME_ASC`. Sans tri explicite, le catalogue utilise `RELEVANCE` avec un mot-clé, sinon `NEWEST`. Pagination : page 0 et taille 20 par défaut, taille maximale 100.
+  - Seules les annonces ACTIVE ou SOLD, non rejetées/en revue, appartenant à un vendeur actif et une boutique non suspendue sont publiques. Un signalement seul ne masque pas l’annonce. Une annonce SOLD reste consultable mais renvoie `available=false`.
+  - Les catégories sont limitées aux catégories actives dont tous les parents sont actifs. La localisation utilise la ville déclarée de la boutique (pas de GPS ni de rayon). Le DTO public n’expose ni contacts privés ni statut interne de modération.
+  - V9 ajoute la marque facultative aux produits et des index de recherche. Tests d’intégration couvrant filtres combinés, annonce vendue, tri, pagination, hiérarchie de catégories et accès anonyme ; suite complète : **109 tests, 0 échec**, Java 21 et PostgreSQL 16 temporaire via Docker.
+
+- **T4.7 — Fiche produit détaillée : terminée.**
+  - `GET /api/products/{productId}` renvoie la catégorie, marque, description, prix, état, publication, disponibilité, photos, vendeur public, ville et statut de vérification. La fiche réutilise les règles de visibilité du catalogue : produit masqué/inactif, catégorie inactive, compte vendeur inactif ou boutique suspendue répondent 404.
+  - La réponse vendeur réutilise `ShopPublicResponse` et n’inclut ni téléphone, ni adresse, ni e-mail. Les annonces vendues restent visibles avec `available=false`.
+  - Le champ `sponsored` est maintenant présent dans les cartes catalogue et les fiches détaillées pour signaler visiblement les contenus sponsorisés.
+  - Aucun calcul de distance n’est disponible avec les seules villes textuelles et sans position du client ; aucune distance n’est renvoyée avant l’implémentation de la géolocalisation consentie.
+  - Tests d’intégration couvrant le DTO détaillé, les annonces en modération, l’accès visiteur et la protection de `GET /api/products/me`. Suite complète : **111 tests, 0 échec**, Java 21 et PostgreSQL 16 temporaire via Docker.
+
+- **T4.8 — Favoris privés : terminée.**
+  - `POST /api/favorites` accepte `{ "targetType": "PRODUCT|SHOP|ARTISAN", "targetId": "..." }`. L’ajout est idempotent : une cible déjà favorite renvoie le favori existant. Une nouvelle cible doit être publiquement visible au moment de l’ajout.
+  - `GET /api/favorites` renvoie uniquement les références privées du compte courant (`id`, type/ID de cible, date) ; `DELETE /api/favorites/{favoriteId}` supprime uniquement un favori appartenant à ce compte. Les réponses n’intègrent aucune donnée de cible masquée ; si elle devient non publique ensuite, la référence reste dans la liste.
+  - Les clients et artisans actifs peuvent gérer leurs propres favoris ; visiteurs et autres rôles sont refusés. Les relations sont filtrées par propriétaire côté service et les suppressions étrangères répondent 404.
+  - V10 autorise les clients ou artisans comme propriétaires, impose un propriétaire et une cible uniques par ligne, et ajoute des index d’unicité partiels par type de cible. La migration refuse les données existantes invalides ou dupliquées et ne les supprime pas automatiquement ; les éventuels doublons doivent être résolus avant migration.
+  - Tests d’intégration couvrant les trois types de cible, l’idempotence, la confidentialité entre comptes, le masquage ultérieur, les cibles non publiques et l’autorisation. Suite complète : **115 tests, 0 échec**, Java 21 et PostgreSQL 16 temporaire via Docker.
+
+- **T4.9 — Tests d’acceptation marketplace : vérifiée.**
+  - Couverture existante vérifiée : publication initiale ACTIVE et refus d’un vendeur sans boutique (`ProductServiceTest`), modification/pause interdite sur l’annonce d’un autre vendeur et transitions de statut (`ProductManagementServiceTest`), filtres combinés et annonces vendues visibles mais `available=false` (`ProductCatalogServiceIntegrationTest`).
+  - Exécution ciblée avec Java 21 et PostgreSQL 16 temporaire via Docker : `ProductServiceTest`, `ProductManagementServiceTest`, `ProductCatalogServiceIntegrationTest` et `AuthorizationSecurityIntegrationTest` — **34 tests, 0 échec**. Le test vendeur tiers couvre maintenant explicitement la modification et la mise en pause.
+  - Les sorties Maven restent dans `target/`, déjà ignoré par `.gitignore`; aucun changement à `.gitignore` n’est requis.
+
+- **T5.1 — Endpoints de contact privé : terminée.**
+  - Module dédié `contact/` : `GET /api/artisans/{artisanId}/contact`, `GET /api/shops/{shopId}/contact` et `GET /api/products/{productId}/contact`.
+  - Sécurité : routes non publiques (`401` visiteur anonyme), `@PreAuthorize("hasAnyRole('CUSTOMER', 'ARTISAN')")` (`403` admin ou autre rôle), contrôle `status == ACTIVE` de l’appelant (`401` sinon), en-tête `Cache-Control: no-store`.
+  - Visibilité des cibles : artisan `ACTIVE`, boutique non `SUSPENDED` avec propriétaire `ACTIVE`, produit validé via `ProductCatalogService.getProductDetails` ; sinon `404`.
+  - Réponse minimale `ContactResponse(targetType, targetId, phone, whatsappUrl)` : ni `email`, ni `address`, ni logs de coordonnées. Aucune migration `V11` ajoutée : réutilisation de `phone`, génération de `https://wa.me/<chiffres>` uniquement si format international explicite (`+...`, `00...` ou 9–15 chiffres sans préfixe inventé), et pas de fallback vers le téléphone personnel du propriétaire lorsque `shop.phone` est vide.
+  - Tests ciblés exécutés via Docker (`maven:3.9-eclipse-temurin-21`) : `ContactControllerSecurityTest` (4), `ContactServiceTest` (11), `PublicProfileResponseTest` (3, étendu à `ShopPublicResponse`, `ProductDetailResponse`, `ProductCatalogItemResponse`), `ArtisanPublicProfileControllerSecurityTest` (3) — **21 tests, 0 échec**. Complète le test d’accès visiteur reporté en T3.7.
+  - Limite : la suite complète d’intégration PostgreSQL n’a pas été relancée sur T5.1.
+
+- **T5.2 — Signalements : terminée.**
+  - Migration Flyway `V11__reports_details_and_ownership.sql` : rend `reporter_customer_id` nullable, ajoute `reporter_artisan_id` et `details VARCHAR(1000)`, contraint exactement un déclarant, les motifs (`SCAM_OR_FRAUD`, `FAKE_PROFILE_OR_LISTING`, `INAPPROPRIATE_CONTENT`, `PROHIBITED_ITEM`, `WRONG_INFORMATION`, `SPAM`, `HARASSMENT`, `OTHER`), `details` obligatoire si `OTHER`, et empêche les doublons actifs (`OPEN`/`IN_REVIEW`) par déclarant et cible via index uniques partiels. Ajoute les index `(status, created_at DESC)`, `(target_type, target_id)` et par déclarant.
+  - Module `reports/` : `POST /api/reports` (`201 Created`, statut initial `OPEN`) et `GET /api/reports/me` (paginé, page 0, taille 20 par défaut, max 100), réservés aux `ROLE_CUSTOMER` et `ROLE_ARTISAN` actifs (`401` visiteur/inactif, `403` admin).
+  - Validations métier : cible publiquement visible (`404` sinon), refus d’auto-signalement (`400`), `details` obligatoire pour `OTHER` (`400`), doublon actif (`409`).
+  - Règle AC-10 : aucune suppression, mise en pause ou suspension automatique. Pour un produit en `moderation_status = NORMAL`, passage en `REPORTED` (avec `publication_status` et `availability_status` inchangés, l’annonce reste visible dans le catalogue).
+  - Tests ciblés exécutés via Docker (`maven:3.9-eclipse-temurin-21` + `postgres:16-alpine` temporaire) : `ReportControllerSecurityTest` (4), `ReportServiceTest` (9), `DatabaseMigrationTest` (5, version max 11 + contraintes et anti-doublon actif) — **18 tests, 0 échec**.
+  - Limite : la suite complète d’intégration PostgreSQL n’a pas été relancée sur T5.2 ; le traitement admin des dossiers est prévu en T5.3/T5.4.
+
+- **T5.3 — Administration (tableau de bord, comptes, vérifications) : terminée.**
+  - Module `admin/` sans nouvelle migration (réutilise les repositories existants avec des méthodes `countBy...`).
+  - `GET /api/admin/dashboard` : compteurs agrégés (clients, artisans, boutiques, produits, signalements `OPEN`/`IN_REVIEW`/`pendingReports`) sans exposer de données personnelles.
+  - `PATCH /api/admin/customers/{customerId}/status` et `PATCH /api/admin/artisans/{artisanId}/status` : acceptent uniquement `ACTIVE` et `SUSPENDED` (`400` sinon, `404` si compte absent).
+  - `PATCH /api/admin/shops/{shopId}/verification-status` : met à jour `verificationStatus` et synchronise le booléen `verified` (`true` uniquement pour `VERIFIED`). L’endpoint existant `PATCH /api/admin/artisans/{artisanId}/verification-status` est conservé tel quel.
+  - Sécurité : `@PreAuthorize("hasRole('ADMIN')")` au niveau du contrôleur (`401` visiteur, `403` client/artisan).
+  - Tests ciblés exécutés via Docker (`maven:3.9-eclipse-temurin-21`, hors ligne) : `AdminControllerSecurityTest` (5) et `AdminServiceTest` (5) — **10 tests, 0 échec**.
+  - Limite : la suite complète d’intégration PostgreSQL n’a pas été relancée sur T5.3. La modération des annonces, le traitement des signalements, les notes admin et le journal d’activité sont prévus en T5.4.
+
+- **T5.4 — Modération, traitement des signalements et journal d’activité : terminée.**
+  - Migration Flyway `V12__moderation_and_admin_audit_logs.sql` : ajoute `admin_note`, `handled_by_admin_id` et `updated_at` à `reports`, et crée `admin_audit_logs` (contrainte `target_type`, index par date, cible et admin).
+  - `AdminModerationController` / `AdminModerationService` (`@PreAuthorize("hasRole('ADMIN')")`) :
+    - Produits : `PATCH /api/admin/products/{id}/hide` (`HIDDEN`, `NORMAL`/`REPORTED` → `UNDER_REVIEW`, disponibilité inchangée, `DELETED` → `409`) et `/restore` (`HIDDEN` → `ACTIVE`/`NORMAL`, sinon `409`).
+    - Boutiques : `PATCH /api/admin/shops/{id}/hide` (`SUSPENDED`, `verified=false`) et `/restore` (`SUSPENDED` → `PENDING`, `verified=false`, sans accorder automatiquement le badge vérifié).
+    - Artisans : `PATCH /api/admin/artisans/{id}/hide` (`SUSPENDED`) et `/restore` (`SUSPENDED` → `ACTIVE`).
+    - Signalements : `GET /api/admin/reports` (filtre `status` optionnel, paginé, sans PII) et `PATCH /api/admin/reports/{id}/status` (`OPEN` → `IN_REVIEW|RESOLVED|REJECTED`, `IN_REVIEW` → `RESOLVED|REJECTED`, verrouillage `PESSIMISTIC_WRITE`, terminaux `409`, retour `OPEN` `400`).
+    - Journal : `GET /api/admin/audit-logs` (paginé, ordre décroissant). Chaque action de modération enregistre une ligne dans `admin_audit_logs`.
+  - Tests ciblés exécutés via Docker (`maven:3.9-eclipse-temurin-21` + `postgres:16-alpine` temporaire) : `AdminModerationControllerSecurityTest` (4), `AdminModerationServiceTest` (6), `DatabaseMigrationTest` (6, version max 12 + contraintes `admin_audit_logs`), `ReportServiceTest` (9) — **25 tests, 0 échec**.
+  - Limite : la suite complète d’intégration PostgreSQL n’a pas été relancée sur T5.4. Les actions de T5.3 (`AdminService`) ne sont pas encore journalisées dans `admin_audit_logs`.
+
+- **T5.5 — Tests de sécurité (matrice d’accès, anti-IDOR, exposition des contacts) : vérifiée.**
+  - `Phase5SecurityMatrixIntegrationTest` (`@SpringBootTest`, `@AutoConfigureMockMvc`, `@Transactional`, vrais JWT `JwtService` sur comptes persistés) vérifie :
+    - Aucune fuite de `phone`, `email`, `address` ou `wa.me` dans les fiches publiques (`/api/artisans/{id}`, `/api/shops/{id}`, `/api/products/{id}`).
+    - Matrice d’accès sur `/contact`, `/api/reports` et `/api/admin/...` pour anonyme (`401`), client/artisan/vendeur (`200` contact/report, `403` admin), et admin (`403` contact/report, `200` dashboard/modération/audit).
+    - Masquage/restauration admin d’un produit (`404` puis `200` sur fiche publique et contact) et trace dans `/api/admin/audit-logs`.
+    - Anti-IDOR : modification/pause produit d’un autre vendeur (`404`), suppression du favori d’autrui (`404`), annulation/lecture d’une demande de service d’autrui (`404`), isolation de `GET /api/reports/me`.
+  - Suite complète backend exécutée en environnement isolé (`maven:3.9-eclipse-temurin-21`, `-Djava.version=21 -Dmaven.compiler.release=21`, `postgres:16-alpine` temporaire) : **170 tests, 0 échec, 0 erreur, 0 ignoré**.
+
+- **T6.1 — Stockage PostGIS des coordonnées professionnelles/boutique : vérifiée.**
+  - Migration Flyway `V13__postgis_professional_locations.sql` : active `postgis`, ajoute `latitude`, `longitude`, `location GEOGRAPHY(Point, 4326)` sur `artisans` et `shops`, ainsi que `public_address VARCHAR(255)` sur `shops`. Contraintes `CHECK` sur la paire `(latitude, longitude)` et les bornes `[-90, 90]` / `[-180, 180]`, trigger `sync_geography_point()` (`ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)::geography`), et index spatiaux `GIST` partiels.
+  - Séparation des niveaux de localisation :
+    - `Shop` : `address` reste privée (`ShopPrivateResponse`), `publicAddress` et `city` sont publics (`ShopPublicResponse`), `latitude`/`longitude` restent internes (`ShopPrivateResponse` uniquement).
+    - `Artisan` : `serviceAreas` (`city`, `area`) restent les zones desservies publiques (`ArtisanPublicResponse`), `latitude`/`longitude` restent internes (`ArtisanProfileResponse` uniquement).
+  - `GeoCoordinateValidator` centralise la validation des paires `(latitude, longitude)` dans `ArtisanProfileService` et `ShopProfileService` (`400 Bad Request` si coordonnée partielle, hors bornes ou non finie).
+  - Tests ciblés exécutés via Docker (`maven:3.9-eclipse-temurin-21`, `-Djava.version=21 -Dmaven.compiler.release=21`, `postgis/postgis:16-3.5`) : `GeoCoordinateValidatorTest` (2), `DatabaseMigrationTest` (7, dont `V13` PostGIS), `ArtisanProfileServiceTest` (6), `PublicProfileResponseTest` (3), `ShopProfileServiceTest` (4), `ShopPublicResponseTest` (1) — **23 tests, 0 échec**.
+  - Limite : la suite complète d’intégration n’a pas été relancée sur T6.1, et les tests nécessitent désormais une image PostgreSQL équipée de PostGIS (`postgis/postgis:16-3.5`). La recherche par rayon et distance calculable est prévue en T6.2.
+
+- **T6.2 — Recherche par rayon et distance calculable (AC-14) : vérifiée.**
+  - `GeoCoordinateValidator.validateSearch` / `GeoSearchCriteria` : rayon optionnel (défaut `10.0 km`, bornes `[0.5, 200.0] km`), rejet `400` si `radiusKm` sans coordonnées, paire incomplète ou hors bornes. `roundDistanceKm` arrondit à `0.1 km` (null si non calculable).
+  - Requêtes PostGIS natives (`geography` SRID 4326, `ST_DWithin` / `ST_Distance`) : `ArtisanRepository.findNearbyActiveIdsAndDistances`, `ShopRepository.findNearbyPublicIdsAndDistances` et `ShopRepository.computeDistanceMeters`.
+  - Endpoints publics mis à jour :
+    - `GET /api/artisans` : accepte `latitude`, `longitude`, `radiusKm` (tri par distance croissante + `distanceKm`). Sans GPS, recherche manuelle par `city` inchangée (`distanceKm: null`).
+    - `GET /api/shops` (nouveau) : recherche publique par `keyword`, `city` (correspondance sur `city` ou `publicAddress`), et/ou `latitude`, `longitude`, `radiusKm` (`ShopSearchPageResponse`), excluant les boutiques `SUSPENDED` et propriétaires inactifs. `GET /api/shops/{shopId}` accepte `latitude`/`longitude` optionnels.
+    - `GET /api/products` : accepte `latitude`, `longitude`, `radiusKm` (tri par distance croissante par défaut si pas de `sort` ni `keyword`). `GET /api/products/{productId}` accepte `latitude`/`longitude` optionnels.
+  - Les coordonnées exactes (`latitude`/`longitude`) ne sont jamais exposées dans les réponses publiques ni journalisées.
+  - Tests ciblés exécutés via Docker (`maven:3.9-eclipse-temurin-21`, `-Djava.version=21 -Dmaven.compiler.release=21`, `postgis/postgis:16-3.5`) : `GeoCoordinateValidatorTest` (3), `ProximitySearchIntegrationTest` (2), `ProductCatalogServiceIntegrationTest` (3), `ArtisanSearchServiceIntegrationTest` (4), `ArtisanPublicProfileControllerSecurityTest` (3), `ShopProfileControllerSecurityTest` (2), `ShopProfileServiceTest` (4) — **21 tests, 0 échec**.
+  - Limite : la suite complète d’intégration n’a pas été relancée sur T6.2 ; les cas limites complets (position indisponible, élargissement de zone, etc.) sont couverts dans T6.3.
+
+- **T6.3 — Tests de géolocalisation et cas limites : vérifiée.**
+  - `ProximitySearchIntegrationTest` (étendu à 3 tests) + `GeoCoordinateValidatorTest` (3 tests) couvrent :
+    - Permission accordée (coordonnées GPS + rayon par défaut `10 km` et personnalisé) avec tri par distance croissante et `distanceKm` cohérent.
+    - Permission refusée / saisie manuelle `city` (`distanceKm: null`, artisans sans coordonnées GPS trouvés).
+    - Position indisponible (ni GPS ni ville) : résultats retournés sans distance inventée (`distanceKm: null`).
+    - Aucun résultat sur rayon étroit (`5 km` → `0`), puis élargissement (`150 km` → résultat trouvé).
+    - Rejets `400` sur `radiusKm` sans coordonnées, paire incomplète et rayon hors bornes `[0.5, 200.0] km`.
+  - Exécuté via Docker (`maven:3.9-eclipse-temurin-21`, `-Djava.version=21 -Dmaven.compiler.release=21`, `postgis/postgis:16-3.5`) : **6 tests, 0 échec**.
+  - Limite : la suite complète d’intégration backend n’a pas été relancée après T6.3 ; les tests côté consentement navigateur/mobile seront à ajouter en Phase 9.
+
+- **T7.1 — Choix du fournisseur IA : vérifiée.**
+  - Décision documentée dans `docs/decisions/ADR-001-ai-provider.md` : **Google Gemini API (famille Flash)** comme fournisseur principal V1 (cohérent avec T0.1), avec abstraction `AiIntentProvider` dans NestJS pour permettre un remplacement futur (ex. Groq).
+  - Règles fixées : clé serveur uniquement, aucune PII/coordonnée privée envoyée au modèle, sortie JSON validée strictement, timeouts/rate-limiting et mode dégradé obligatoire vers la recherche classique Spring Boot.
+  - Note : vérifier les conditions tarifaires/confidentialité (passage en *paid tier*) avant toute mise en production commerciale.
+
+- **T7.2 — Scaffold NestJS (`sanaaty-ai-service/`) : vérifiée.**
+  - Structure minimale NestJS 11 : `src/config/env.schema.ts` (validation `zod` des variables serveur, défauts sûrs, erreurs sans fuite de valeur secrète), `src/app.module.ts` (`ConfigModule`, `ThrottlerModule` global `20 req / 60 s`), `src/main.ts` (`json({ limit: '16kb' })`, `ValidationPipe` strict `whitelist` + `forbidNonWhitelisted`, shutdown hooks), `src/health/health.controller.ts` (`GET /health` exempté du rate limit).
+  - Fichiers de déploiement/config : `Dockerfile` multi-stage `node:22-alpine` (utilisateur `node`), `sanaaty-ai-service/.env.example`, `.gitignore`, et section NestJS ajoutée à `.env.example` racine (placeholders uniquement).
+  - Vérification : `npm.cmd install` + `npm.cmd run build` + `npm.cmd test` — **`nest build` OK, `jest` 3/3 réussis** (`env.schema.spec.ts`).
+  - Limite : `sanaaty-ai-service` n'est pas encore ajouté à `infrastructure/docker-compose.yml` (prévu avec l'intégration complète en T10.3).
+
+- **T7.3 — API internes Spring Boot sécurisées pour la recherche IA : vérifiée.**
+  - `InternalServiceAuthFilter` : protège `/api/internal/**` via l'en-tête `X-Internal-Service-Key` comparé à temps constant (`MessageDigest.isEqual`) avec `app.internal.api-key` (`${INTERNAL_SERVICE_API_KEY:}`). Comportement *fail-closed* (`401` si non configuré), accorde `ROLE_INTERNAL_SERVICE`. Vérification basée sur `servletPath` avec repli sur `requestURI`.
+  - `SecurityConfig` : `.requestMatchers("/api/internal/**").hasRole("INTERNAL_SERVICE")` ; les JWT utilisateur (`CUSTOMER`, `ARTISAN`, `ADMIN`) sont refusés (`403`), les appels anonymes/invalides reçoivent `401`.
+  - `InternalSearchController` sous `/api/internal/search` : `GET /products`, `GET /shops`, `GET /artisans` et `GET /services`, déléguant directement à `ProductCatalogService`, `ShopProfileService` et `ArtisanSearchService` (aucune règle métier dupliquée, DTO publics sans contacts privés ni coordonnées exactes).
+  - Tests exécutés via Docker (`maven:3.9-eclipse-temurin-21`, `-Djava.version=21 -Dmaven.compiler.release=21`) : 9 suites `@WebMvcTest` existantes (`33/33`) lors du premier run + `InternalSearchControllerSecurityTest` (`4/4`) après correction de `shouldNotFilter`.
+  - Limite : la suite complète d'intégration avec PostGIS n'a pas été relancée sur T7.3.
+
+- **T7.4 → T7.7 — Orchestration assistant IA NestJS (AC-13, AC-15, AC-16) : vérifiées.**
+  - Module `sanaaty-ai-service/src/assistant/` :
+    - `schemas/assistant-intent.schema.ts` : schéma `zod.strict()` couvrant les 7 intentions (`FIND_PRODUCT`, `FIND_SHOP`, `FIND_ARTISAN`, `FIND_SERVICE`, `FIND_PRODUCT_AND_SERVICE`, `ASK_CLARIFICATION`, `OUT_OF_SCOPE`), validation de la plage prix, et assainissement de la requête (`sanitizeUserQuery`).
+    - `providers/gemini-intent.provider.ts` : appelle Gemini avec instruction système anti-injection, contexte minimal (jamais `latitude`/`longitude`), timeout `AbortController`, retry borné (1× sur erreur 5xx/réseau, jamais sur 429/JSON invalide), validation stricte de la sortie.
+    - `clients/spring-boot-search.client.ts` : interroge `/api/internal/search/{products,shops,artisans,services}` avec `X-Internal-Service-Key` et timeout.
+    - `assistant.service.ts` & `assistant.controller.ts` (`POST /api/assistant/search`) : orchestration complète, classement par `distanceKm` croissant lorsque calculable, clarification / hors sujet sans appel inutile à Spring Boot, aucun résultat inventé, et **mode dégradé automatique** (`mode: 'CLASSIC_FALLBACK'`, `degraded: true`, `fallbackReason`) vers la recherche classique Spring Boot si l'IA échoue.
+  - Vérification dans `sanaaty-ai-service/` : `npm.cmd run build` (`nest build` OK) et `npm.cmd test` (**3 suites, 15 tests, 0 échec** : `env.schema.spec.ts` 3, `gemini-intent.provider.spec.ts` 6, `assistant.service.spec.ts` 6).
+  - Limite : les tests utilisent des mocks `fetch` / `AiIntentProvider` ; aucun appel réel à l'API Gemini ni test E2E NestJS ↔ Spring Boot n'a encore été exécuté (clés réelles absentes).
+
+- **T8.1 → T8.4 — Publicité & campagnes sponsorisées (AC-12) : vérifiées.**
+  - Migration Flyway `V14__sponsored_campaigns.sql` : tables `ad_campaigns` (`target_type` `PRODUCT|SHOP`, `budget_dt >= 0`, `ends_at > starts_at`, `status` `DRAFT|PENDING_APPROVAL|ACTIVE|SUSPENDED|ENDED`, contrainte cible cohérente) et `ad_campaign_events` (`IMPRESSION|CLICK`), index de statut/période/événements.
+  - Module `campaigns/` :
+    - Vendeur (`CUSTOMER`/`ARTISAN` propriétaire de boutique, anti-IDOR) : `POST /api/campaigns` (`DRAFT`), `GET /api/campaigns/me` (avec `impressionCount` et `clickCount`), `PATCH /api/campaigns/{id}/submit` (`PENDING_APPROVAL`).
+    - Admin (`@PreAuthorize("hasRole('ADMIN')")`) : `PATCH /api/admin/campaigns/{id}/approve`, `/suspend`, `/end` et `POST /api/admin/campaigns/expire`. Synchronise le drapeau `product.sponsored`.
+    - Public : `GET /api/campaigns/sponsored` (étiquette `"Sponsorisé"` systématique, exclut campagnes expirées, suspendues, boutiques `SUSPENDED`, propriétaires inactifs et produits non visibles) et `POST /api/campaigns/{id}/events?type=IMPRESSION|CLICK` (`202 Accepted` si campagne active et éligible, `404` sinon).
+  - Tests exécutés via Docker (`maven:3.9-eclipse-temurin-21`, `-Djava.version=21 -Dmaven.compiler.release=21`, `postgis/postgis:16-3.5`) : `DatabaseMigrationTest` (8), `CampaignControllerSecurityTest` (3), `CampaignIntegrationTest` (2) — **13 tests, 0 échec**.
+  - Limite : l'expiration automatique est exposée via `POST /api/admin/campaigns/expire` et filtrée en temps réel dans les requêtes publiques ; un `@Scheduled` périodique pourra être ajouté lors de l'exploitation (Phase 10).
+
 ### Matrice d'autorisation V1
 
 | Ressource / action | Visiteur | Client simple | Artisan | Vendeur (client avec boutique) | Admin |
@@ -107,13 +278,13 @@
 | Boutique et produits | Lecture publique | Pas de publication sans boutique/rôle vendeur | Gérer ses propres produits | Gérer sa propre boutique et ses produits | Modération prévue dans les tâches admin |
 | Administration et modération | Refusé | Refusé | Refusé | Refusé | Réservé à l'admin |
 
-Cette matrice décrit les permissions à appliquer aux endpoints métier. Le catalogue métiers/spécialités, les fiches et la recherche publique d'artisans, ainsi que la création, l'historique client et la gestion artisan des demandes sont implémentés comme décrit plus haut. T3.7 couvre les tests des parcours demande et la confidentialité publique ; l’endpoint de contact et les favoris restent à développer. Chaque futur endpoint privé doit combiner contrôle du rôle **et** vérification de propriété de la ressource (anti-IDOR).
+Cette matrice décrit les permissions à appliquer aux endpoints métier. Le catalogue métiers/spécialités, les fiches et la recherche publique d'artisans, ainsi que la création, l'historique client et la gestion artisan des demandes sont implémentés comme décrit plus haut. T3.7 couvre les tests des parcours demande et la confidentialité publique ; seul l’endpoint de contact reste à développer. Chaque futur endpoint privé doit combiner contrôle du rôle **et** vérification de propriété de la ressource (anti-IDOR).
 
 ## Points à ne pas perdre de vue
 
 - **T1.1 reste en cours.** Le schéma V1 reflète le modèle présent dans le dépôt, pas tout le périmètre métier prévu (services, images, campagnes, journal admin, PostGIS métier, etc.).
-- Le mapping actuel de `Shop` suit V1 : `owner_customer_id` référence `customers`. Cela ne permet pas encore de rattacher une boutique directement à un profil artisan. Les règles T2.1/T4.1 parlent de comptes/profils liés ; clarifier cette différence en terminant T1.1, sans modifier la règle métier par supposition.
-- Le rôle `SELLER` est actuellement accordé uniquement à un compte client propriétaire d'une boutique existante. Le rattachement d'une boutique à un profil artisan reste bloqué par le schéma actuel et doit être résolu dans T1.1 ; un artisan garde ses permissions de publication via `ROLE_ARTISAN`.
+- V6 complète le rattachement d'une boutique à un compte client ou artisan via `owner_customer_id` ou `owner_artisan_id`. Une boutique ne peut avoir qu'un seul propriétaire, conformément à T4.1.
+- Le rôle `SELLER` est accordé à un client ou à un artisan propriétaire d'une boutique lors du chargement des détails d'utilisateur. Le rôle reste dérivé de la base, pas fourni par le client.
 - Une base existante non vide sans historique Flyway est automatiquement baselinée en V1 : V1 est alors ignorée, mais V2 s'exécute. Sauvegarder la base et vérifier sa compatibilité avec V1 avant le premier démarrage.
 - Les DTO publics sont des contrats prêts à l'emploi ; tout futur endpoint doit aussi appliquer l'authentification et les permissions côté serveur avant de renvoyer les DTO privés.
 
@@ -121,7 +292,7 @@ Cette matrice décrit les permissions à appliquer aux endpoints métier. Le cat
 
 1. Terminer **T1.1** : compléter et valider le modèle PostgreSQL, notamment profils liés, services et autres tables encore absentes.
 2. Vérifier si le schéma final exige de nouvelles migrations versionnées ; ne pas réécrire V1/V2 après application.
-3. Terminer T1.1 et T1.4/T1.5 selon `TASKS.md`. T3.2 ajoute V4 et T3.5 ajoute V5 ; les uploads de photos restent reportés jusqu'au choix du stockage et de ses limites. T3.6 implémente les transitions de demande ; T3.7 vérifie les parcours et la confidentialité. Ajouter en T5.1 le test d’accès visiteur à l’endpoint réel de contact. T6.1/T6.2 restent propriétaires des coordonnées GPS et de la recherche par proximité.
+3. Terminer T1.1 et T1.4/T1.5 selon `TASKS.md`. T3.2 ajoute V4, T3.5 ajoute V5 et T4.1 ajoute V6 ; les uploads de photos restent reportés jusqu'au choix du stockage et de ses limites. T3.6 implémente les transitions de demande ; T3.7 vérifie les parcours et la confidentialité. T4.1 fournit les pages boutique client/artisan privées et publiques. Ajouter en T5.1 le test d’accès visiteur à l’endpoint réel de contact. T6.1/T6.2 restent propriétaires des coordonnées GPS et de la recherche par proximité.
 
 ## Démarrage local
 

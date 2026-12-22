@@ -1,6 +1,7 @@
 package com.sanaaty.sanaaty_back_end.auth.config;
 
 import com.sanaaty.sanaaty_back_end.auth.security.JwtAuthenticationFilter;
+import com.sanaaty.sanaaty_back_end.internal.security.InternalServiceAuthFilter;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.context.annotation.Bean;
@@ -23,9 +24,13 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthFilter;
+    private final InternalServiceAuthFilter internalServiceAuthFilter;
 
-    public SecurityConfig(JwtAuthenticationFilter jwtAuthFilter) {
+    public SecurityConfig(
+            JwtAuthenticationFilter jwtAuthFilter,
+            InternalServiceAuthFilter internalServiceAuthFilter) {
         this.jwtAuthFilter = jwtAuthFilter;
+        this.internalServiceAuthFilter = internalServiceAuthFilter;
     }
 
     @Bean
@@ -59,8 +64,17 @@ public class SecurityConfig {
                     "/api/auth/password/forgot",
                     "/api/auth/password/reset").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/artisans", "/api/artisans/*").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/shops", "/api/shops/*").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/product-categories").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/products/me").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/products", "/api/products/*").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/products/*/photos/*").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/campaigns/sponsored").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/campaigns/*/events").permitAll()
+                .requestMatchers("/api/internal/**").hasRole("INTERNAL_SERVICE")
                 .anyRequest().authenticated()
             )
+            .addFilterBefore(internalServiceAuthFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

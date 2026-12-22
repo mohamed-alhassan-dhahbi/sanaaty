@@ -63,7 +63,7 @@ public class CustomUserDetailsService implements UserDetailsService {
                                 artisan.getStatus(),
                                 artisan.isEmailVerified(),
                                 "ARTISAN",
-                                false
+                                hasArtisanShop(artisan.getId())
                         ))
                 );
 
@@ -100,7 +100,7 @@ public class CustomUserDetailsService implements UserDetailsService {
                                     artisan.getStatus(),
                                     artisan.isEmailVerified(),
                                     "ARTISAN",
-                                    false
+                                    hasArtisanShop(artisan.getId())
                             ))
                     );
             adminRepository.findByEmail(identifier)
@@ -151,5 +151,9 @@ public class CustomUserDetailsService implements UserDetailsService {
 
     private boolean hasShop(UUID customerId) {
         return shopRepository.existsByOwnerCustomer_Id(customerId);
+    }
+
+    private boolean hasArtisanShop(UUID artisanId) {
+        return shopRepository.existsByOwnerArtisan_Id(artisanId);
     }
 }

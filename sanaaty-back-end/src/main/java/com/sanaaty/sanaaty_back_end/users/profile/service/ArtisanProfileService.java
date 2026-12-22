@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.sanaaty.sanaaty_back_end.geo.validation.GeoCoordinateValidator;
 import com.sanaaty.sanaaty_back_end.trades.entity.Specialty;
 import com.sanaaty.sanaaty_back_end.trades.entity.Trade;
 import com.sanaaty.sanaaty_back_end.trades.repository.SpecialtyRepository;
@@ -85,6 +86,8 @@ public class ArtisanProfileService {
 
         validateRequest(request);
         artisan.setTrade(trade);
+        artisan.setLatitude(request.latitude());
+        artisan.setLongitude(request.longitude());
         artisan.getSpecialties().clear();
         artisan.getSpecialties().addAll(specialties);
         replaceServices(artisan, request.services());
@@ -110,6 +113,7 @@ public class ArtisanProfileService {
     }
 
     private void validateRequest(ArtisanProfileRequest request) {
+        GeoCoordinateValidator.validate(request.latitude(), request.longitude());
         ensureUnique(
                 request.services().stream().map(service -> normalize(service.name())).toList(),
                 "A service name may only appear once.");

@@ -43,6 +43,7 @@ Before running the project, make sure you have installed:
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/)
 - [Node.js](https://nodejs.org/) (LTS recommended)
 - npm (included with Node.js)
+- JDK 25 (only for local backend development; Docker builds the backend otherwise)
 
 For mobile development:
 - [Expo Go](https://expo.dev/go/) on your Android or iOS device.

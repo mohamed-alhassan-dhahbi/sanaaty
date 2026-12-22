@@ -31,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.sanaaty.sanaaty_back_end.auth.dto.request.LoginRequest;
 import com.sanaaty.sanaaty_back_end.auth.security.JwtService;
 import com.sanaaty.sanaaty_back_end.auth.service.AuthService;
+import com.sanaaty.sanaaty_back_end.favorites.service.FavoriteService;
 import com.sanaaty.sanaaty_back_end.trades.service.TradeCatalogService;
 import com.sanaaty.sanaaty_back_end.users.enums.VerificationStatus;
 import com.sanaaty.sanaaty_back_end.users.profile.dto.request.ArtisanProfileRequest;
@@ -59,6 +60,9 @@ class AuthorizationSecurityIntegrationTest {
     @MockitoBean
     private ArtisanProfileService artisanProfileService;
 
+    @MockitoBean
+    private FavoriteService favoriteService;
+
     @Autowired
     private JwtService jwtService;
 
@@ -71,6 +75,54 @@ class AuthorizationSecurityIntegrationTest {
 
         mockMvc.perform(get("/api/auth/not-public"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void anonymousVisitorCanReadThePublicProductCatalog() throws Exception {
+        mockMvc.perform(get("/api/products"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void anonymousVisitorCanRequestProductDetailsButNotSellerInventory() throws Exception {
+        mockMvc.perform(get("/api/products/{productId}", UUID.randomUUID()))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(get("/api/products/me"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void anonymousVisitorCannotReadOrAddFavorites() throws Exception {
+        mockMvc.perform(get("/api/favorites"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(post("/api/favorites")
+                        .contentType("application/json")
+                        .content("""
+                                {"targetType":"PRODUCT","targetId":"%s"}
+                                """.formatted(UUID.randomUUID())))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void customerCanReadPrivateFavorites() throws Exception {
+        when(favoriteService.getMyFavorites(any(Authentication.class))).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/favorites"))
+                .andExpect(status().isOk());
+
+        verify(favoriteService).getMyFavorites(any(Authentication.class));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void adminRoleCannotReadFavoritesAsAnotherAccountType() throws Exception {
+        mockMvc.perform(get("/api/favorites"))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(favoriteService);
     }
 
     @Test

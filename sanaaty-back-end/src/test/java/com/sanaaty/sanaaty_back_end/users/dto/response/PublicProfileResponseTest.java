@@ -10,11 +10,22 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
+import com.sanaaty.sanaaty_back_end.products.dto.response.ProductCatalogItemResponse;
+import com.sanaaty.sanaaty_back_end.products.dto.response.ProductDetailResponse;
+import com.sanaaty.sanaaty_back_end.shops.dto.response.ShopPublicResponse;
 import com.sanaaty.sanaaty_back_end.trades.entity.Specialty;
 import com.sanaaty.sanaaty_back_end.trades.entity.Trade;
 import com.sanaaty.sanaaty_back_end.users.entity.Artisan;
 
 class PublicProfileResponseTest {
+
+    @Test
+    void publicResponsesOmitPrivateContacts() {
+        assertFalse(hasPrivateContactFields(ArtisanPublicResponse.class));
+        assertFalse(hasPrivateContactFields(ShopPublicResponse.class));
+        assertFalse(hasPrivateContactFields(ProductDetailResponse.class));
+        assertFalse(hasPrivateContactFields(ProductCatalogItemResponse.class));
+    }
 
     @Test
     void artisanPublicResponseOmitsPrivateContacts() {
@@ -64,7 +75,13 @@ class PublicProfileResponseTest {
     private boolean hasPrivateContactFields(Class<?> responseType) {
         return Arrays.stream(responseType.getRecordComponents())
                 .anyMatch(component -> component.getName().equals("phone")
+                        || component.getName().equals("whatsapp")
+                        || component.getName().equals("whatsappUrl")
                         || component.getName().equals("email")
+                        || component.getName().equals("address")
+                        || component.getName().equals("latitude")
+                        || component.getName().equals("longitude")
+                        || component.getName().equals("location")
                         || component.getName().equals("passwordHash"));
     }
 

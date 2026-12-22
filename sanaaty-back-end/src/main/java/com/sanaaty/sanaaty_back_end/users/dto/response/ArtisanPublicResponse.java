@@ -28,10 +28,32 @@ public record ArtisanPublicResponse(
         List<SpecialtyResponse> specialties,
         List<ArtisanServiceResponse> services,
         List<ArtisanServiceAreaResponse> serviceAreas,
-        List<ArtisanOpeningHourResponse> openingHours
+        List<ArtisanOpeningHourResponse> openingHours,
+        Double distanceKm
 ) {
 
+    public ArtisanPublicResponse(
+            UUID id,
+            String firstName,
+            String lastName,
+            VerificationStatus verificationStatus,
+            String description,
+            Integer experience,
+            Instant createdAt,
+            TradeResponse trade,
+            List<SpecialtyResponse> specialties,
+            List<ArtisanServiceResponse> services,
+            List<ArtisanServiceAreaResponse> serviceAreas,
+            List<ArtisanOpeningHourResponse> openingHours) {
+        this(id, firstName, lastName, verificationStatus, description, experience,
+                createdAt, trade, specialties, services, serviceAreas, openingHours, null);
+    }
+
     public static ArtisanPublicResponse from(Artisan artisan) {
+        return from(artisan, null);
+    }
+
+    public static ArtisanPublicResponse from(Artisan artisan, Double distanceKm) {
         Trade trade = artisan.getTrade();
         boolean tradeIsActive = trade != null && trade.isActive();
         return new ArtisanPublicResponse(
@@ -64,6 +86,7 @@ public record ArtisanPublicResponse(
                         .sorted(Comparator.comparingInt(openingHour ->
                                 openingHour.getDayOfWeek().getValue()))
                         .map(ArtisanOpeningHourResponse::from)
-                        .toList());
+                        .toList(),
+                distanceKm);
     }
 }

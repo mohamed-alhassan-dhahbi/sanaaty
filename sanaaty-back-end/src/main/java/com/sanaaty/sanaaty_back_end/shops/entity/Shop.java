@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import com.sanaaty.sanaaty_back_end.shops.enums.SellerType;
 import com.sanaaty.sanaaty_back_end.shops.enums.ShopVerificationStatus;
+import com.sanaaty.sanaaty_back_end.users.entity.Artisan;
 import com.sanaaty.sanaaty_back_end.users.entity.Customer;
 
 import jakarta.persistence.Column;
@@ -34,9 +35,13 @@ public class Shop {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @OneToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "owner_customer_id", nullable = false, unique = true)
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "owner_customer_id", unique = true)
     private Customer ownerCustomer;
+
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "owner_artisan_id", unique = true)
+    private Artisan ownerArtisan;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "seller_type", nullable = false, length = 20)
@@ -51,8 +56,17 @@ public class Shop {
     @Column(name = "address", length = 255)
     private String address;
 
+    @Column(name = "public_address", length = 255)
+    private String publicAddress;
+
     @Column(name = "city", length = 100)
     private String city;
+
+    @Column(name = "latitude")
+    private Double latitude;
+
+    @Column(name = "longitude")
+    private Double longitude;
 
     @Column(name = "phone", length = 20)
     private String phone;

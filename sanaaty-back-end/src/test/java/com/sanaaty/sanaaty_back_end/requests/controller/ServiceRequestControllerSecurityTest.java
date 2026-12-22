@@ -29,13 +29,14 @@ import org.springframework.security.test.context.support.WithMockUser;
 import com.sanaaty.sanaaty_back_end.auth.config.SecurityConfig;
 import com.sanaaty.sanaaty_back_end.auth.security.JwtAuthenticationFilter;
 import com.sanaaty.sanaaty_back_end.auth.security.JwtService;
+import com.sanaaty.sanaaty_back_end.internal.security.InternalServiceAuthFilter;
 import com.sanaaty.sanaaty_back_end.requests.dto.response.ServiceRequestHistoryResponse;
 import com.sanaaty.sanaaty_back_end.requests.dto.response.ServiceRequestResponse;
 import com.sanaaty.sanaaty_back_end.requests.enums.ServiceRequestStatus;
 import com.sanaaty.sanaaty_back_end.requests.service.ServiceRequestService;
 
 @WebMvcTest(ServiceRequestController.class)
-@Import({SecurityConfig.class, ServiceRequestController.class, JwtAuthenticationFilter.class})
+@Import({SecurityConfig.class, ServiceRequestController.class, JwtAuthenticationFilter.class, InternalServiceAuthFilter.class})
 class ServiceRequestControllerSecurityTest {
 
     @Autowired

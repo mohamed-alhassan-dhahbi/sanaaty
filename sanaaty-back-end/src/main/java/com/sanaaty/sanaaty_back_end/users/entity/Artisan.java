@@ -45,6 +45,12 @@ public class Artisan extends User {
     @Column(name = "experience")
     private Integer experience;
 
+    @Column(name = "latitude")
+    private Double latitude;
+
+    @Column(name = "longitude")
+    private Double longitude;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "trade_id")
     private Trade trade;
