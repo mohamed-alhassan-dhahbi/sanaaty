@@ -20,6 +20,7 @@ import com.sanaaty.sanaaty_back_end.users.repository.ArtisanRepository;
 import com.sanaaty.sanaaty_back_end.users.repository.CustomerRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.mail.MailException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -28,6 +29,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Optional;
 
@@ -67,7 +69,7 @@ public class AuthService {
     @Transactional
     public AuthOperationResponse registerCustomer(CustomerRegistrationRequest request) {
         if (customerRepository.existsByEmail(request.email()) || customerRepository.existsByPhone(request.phone())) {
-            throw new RuntimeException("Account already exists");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Account already exists");
         }
 
         Customer customer = new Customer();
@@ -86,7 +88,7 @@ public class AuthService {
     @Transactional
     public AuthOperationResponse registerArtisan(ArtisanRegistrationRequest request) {
         if (artisanRepository.existsByEmail(request.email()) || artisanRepository.existsByPhone(request.phone())) {
-            throw new RuntimeException("Account already exists");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Account already exists");
         }
 
         Artisan artisan = new Artisan();

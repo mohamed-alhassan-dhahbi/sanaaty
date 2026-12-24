@@ -16,6 +16,7 @@ export const envSchema = z.object({
 
   SPRING_BOOT_BASE_URL: z.string().url().default('http://localhost:8080'),
   INTERNAL_SERVICE_API_KEY: z.string().min(1).optional(),
+  CORS_ALLOWED_ORIGINS: z.string().default(''),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

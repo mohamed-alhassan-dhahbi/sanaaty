@@ -13,6 +13,20 @@ async function bootstrap(): Promise<void> {
   const maxBodySize = config.get('AI_MAX_BODY_SIZE', { infer: true });
   app.use(json({ limit: maxBodySize }));
 
+  const allowedOrigins = config
+    .get('CORS_ALLOWED_ORIGINS', { infer: true })
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter((origin) => origin.length > 0);
+  if (allowedOrigins.length > 0) {
+    app.enableCors({
+      origin: allowedOrigins,
+      methods: ['GET', 'POST', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Accept', 'Authorization'],
+      maxAge: 3600,
+    });
+  }
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

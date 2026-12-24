@@ -22,6 +22,7 @@ function buildConfig(overrides: Partial<EnvConfig> = {}): ConfigService<EnvConfi
     AI_RATE_LIMIT_MAX: 20,
     SPRING_BOOT_BASE_URL: 'http://localhost:8080',
     INTERNAL_SERVICE_API_KEY: 'test-internal-key',
+    CORS_ALLOWED_ORIGINS: '',
     ...overrides,
   };
   return new ConfigService(values) as ConfigService<EnvConfig, true>;

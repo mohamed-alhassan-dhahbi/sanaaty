@@ -84,6 +84,7 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
                 and (:sellerType is null or shop.sellerType = :sellerType)
                 and (:city is null or lower(coalesce(shop.city, ''))
                     like lower(concat('%', :cityLike, '%')) escape '!')
+                and (:shopId is null or shop.id = :shopId)
             order by
                 case
                     when :sort = 'RELEVANCE' and :hasKeyword = true
@@ -121,6 +122,7 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
             @Param("sellerType") SellerType sellerType,
             @Param("city") String city,
             @Param("cityLike") String cityLike,
+            @Param("shopId") UUID shopId,
             @Param("sort") String sort,
             Pageable pageable);
 
@@ -149,4 +151,33 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     long countByPublicationStatus(ProductPublicationStatus publicationStatus);
 
     long countByModerationStatus(ProductModerationStatus moderationStatus);
+
+    @Query(value = """
+            select p from Product p
+            join fetch p.category category
+            join fetch p.shop shop
+            where (:publicationStatus is null or p.publicationStatus = :publicationStatus)
+              and (:moderationStatus is null or p.moderationStatus = :moderationStatus)
+              and (:hasKeyword = false
+                or lower(p.name) like lower(concat('%', :keyword, '%'))
+                or lower(coalesce(shop.tradeName, '')) like lower(concat('%', :keyword, '%'))
+                or lower(category.name) like lower(concat('%', :keyword, '%')))
+            order by p.createdAt desc, p.id desc
+            """, countQuery = """
+            select count(p) from Product p
+            join p.category category
+            join p.shop shop
+            where (:publicationStatus is null or p.publicationStatus = :publicationStatus)
+              and (:moderationStatus is null or p.moderationStatus = :moderationStatus)
+              and (:hasKeyword = false
+                or lower(p.name) like lower(concat('%', :keyword, '%'))
+                or lower(coalesce(shop.tradeName, '')) like lower(concat('%', :keyword, '%'))
+                or lower(category.name) like lower(concat('%', :keyword, '%')))
+            """)
+    Page<Product> searchAdmin(
+            @Param("publicationStatus") ProductPublicationStatus publicationStatus,
+            @Param("moderationStatus") ProductModerationStatus moderationStatus,
+            @Param("hasKeyword") boolean hasKeyword,
+            @Param("keyword") String keyword,
+            Pageable pageable);
 }

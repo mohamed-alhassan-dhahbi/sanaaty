@@ -1,0 +1,14 @@
+{
+  "name": "sanaaty-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node scripts/run.mjs",
+    "test:only": "playwright test",
+    "seed": "node scripts/seed.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}

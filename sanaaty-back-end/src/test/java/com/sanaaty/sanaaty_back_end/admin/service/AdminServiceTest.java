@@ -163,6 +163,26 @@ class AdminServiceTest {
     }
 
     @Test
+    void rejectsInvalidAdminListPagination() {
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(
+                ResponseStatusException.class,
+                () -> adminService.listCustomers(null, null, -1, 20))
+                .getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(
+                ResponseStatusException.class,
+                () -> adminService.listArtisans(null, null, null, 0, 101))
+                .getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(
+                ResponseStatusException.class,
+                () -> adminService.listShops(null, null, 0, 0))
+                .getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(
+                ResponseStatusException.class,
+                () -> adminService.listProducts(null, null, null, -1, 20))
+                .getStatusCode());
+    }
+
+    @Test
     void missingShopReturnsNotFound() {
         UUID missingId = UUID.randomUUID();
         when(shopRepository.findById(missingId)).thenReturn(Optional.empty());

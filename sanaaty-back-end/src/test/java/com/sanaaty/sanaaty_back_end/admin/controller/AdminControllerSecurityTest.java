@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -21,6 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.sanaaty.sanaaty_back_end.admin.dto.response.AdminAccountStatusResponse;
 import com.sanaaty.sanaaty_back_end.admin.dto.response.AdminDashboardResponse;
+import com.sanaaty.sanaaty_back_end.admin.dto.response.AdminPageResponse;
 import com.sanaaty.sanaaty_back_end.admin.dto.response.ShopVerificationStatusResponse;
 import com.sanaaty.sanaaty_back_end.admin.service.AdminService;
 import com.sanaaty.sanaaty_back_end.auth.config.SecurityConfig;
@@ -49,6 +51,10 @@ class AdminControllerSecurityTest {
     @Test
     void anonymousVisitorGetsUnauthorizedOnAllAdminRoutes() throws Exception {
         mockMvc.perform(get("/api/admin/dashboard")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/admin/customers")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/admin/artisans")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/admin/shops")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/admin/products")).andExpect(status().isUnauthorized());
         mockMvc.perform(patch("/api/admin/customers/{id}/status", UUID.randomUUID())
                         .contentType("application/json").content("{\"status\":\"SUSPENDED\"}"))
                 .andExpect(status().isUnauthorized());
@@ -66,6 +72,10 @@ class AdminControllerSecurityTest {
     @WithMockUser(roles = "CUSTOMER")
     void customerIsForbiddenFromAdminRoutes() throws Exception {
         mockMvc.perform(get("/api/admin/dashboard")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/admin/customers")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/admin/artisans")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/admin/shops")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/admin/products")).andExpect(status().isForbidden());
         mockMvc.perform(patch("/api/admin/customers/{id}/status", UUID.randomUUID())
                         .contentType("application/json").content("{\"status\":\"SUSPENDED\"}"))
                 .andExpect(status().isForbidden());
@@ -127,6 +137,38 @@ class AdminControllerSecurityTest {
         verify(adminService).updateCustomerStatus(customerId, UserStatus.SUSPENDED);
         verify(adminService).updateArtisanStatus(artisanId, UserStatus.ACTIVE);
         verify(adminService).updateShopVerificationStatus(shopId, ShopVerificationStatus.VERIFIED);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void adminCanListCustomersArtisansShopsAndProducts() throws Exception {
+        when(adminService.listCustomers(null, null, 0, 20)).thenReturn(
+                new AdminPageResponse<>(List.of(), 0, 20, 0, 0, true, true, true));
+        when(adminService.listArtisans(null, null, null, 0, 20)).thenReturn(
+                new AdminPageResponse<>(List.of(), 0, 20, 0, 0, true, true, true));
+        when(adminService.listShops(null, null, 0, 20)).thenReturn(
+                new AdminPageResponse<>(List.of(), 0, 20, 0, 0, true, true, true));
+        when(adminService.listProducts(null, null, null, 0, 20)).thenReturn(
+                new AdminPageResponse<>(List.of(), 0, 20, 0, 0, true, true, true));
+
+        mockMvc.perform(get("/api/admin/customers"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray())
+                .andExpect(jsonPath("$.empty").value(true));
+        mockMvc.perform(get("/api/admin/artisans"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray());
+        mockMvc.perform(get("/api/admin/shops"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray());
+        mockMvc.perform(get("/api/admin/products"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray());
+
+        verify(adminService).listCustomers(null, null, 0, 20);
+        verify(adminService).listArtisans(null, null, null, 0, 20);
+        verify(adminService).listShops(null, null, 0, 20);
+        verify(adminService).listProducts(null, null, null, 0, 20);
     }
 
     @Test

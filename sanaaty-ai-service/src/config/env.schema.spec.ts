@@ -8,6 +8,7 @@ describe('validateEnv', () => {
     expect(config.AI_REQUEST_TIMEOUT_MS).toBe(8000);
     expect(config.AI_MAX_QUERY_LENGTH).toBe(500);
     expect(config.AI_RATE_LIMIT_MAX).toBe(20);
+    expect(config.CORS_ALLOWED_ORIGINS).toBe('');
   });
 
   it('rejects out-of-range timeout or invalid URL without echoing secret values', () => {

@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -64,4 +66,26 @@ public interface ShopRepository extends JpaRepository<Shop, UUID>, JpaSpecificat
             @Param("shopId") UUID shopId,
             @Param("latitude") double latitude,
             @Param("longitude") double longitude);
+
+    @Query(value = """
+            select s from Shop s
+            left join fetch s.ownerCustomer oc
+            left join fetch s.ownerArtisan oa
+            where (:verificationStatus is null or s.verificationStatus = :verificationStatus)
+              and (:hasKeyword = false
+                or lower(s.tradeName) like lower(concat('%', :keyword, '%'))
+                or lower(coalesce(s.city, '')) like lower(concat('%', :keyword, '%')))
+            order by s.createdAt desc, s.id desc
+            """, countQuery = """
+            select count(s) from Shop s
+            where (:verificationStatus is null or s.verificationStatus = :verificationStatus)
+              and (:hasKeyword = false
+                or lower(s.tradeName) like lower(concat('%', :keyword, '%'))
+                or lower(coalesce(s.city, '')) like lower(concat('%', :keyword, '%')))
+            """)
+    Page<Shop> searchAdmin(
+            @Param("verificationStatus") ShopVerificationStatus verificationStatus,
+            @Param("hasKeyword") boolean hasKeyword,
+            @Param("keyword") String keyword,
+            Pageable pageable);
 }

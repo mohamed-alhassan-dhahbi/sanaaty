@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -49,5 +51,36 @@ public interface ArtisanRepository extends JpaRepository<Artisan, UUID>, JpaSpec
             @Param("latitude") double latitude,
             @Param("longitude") double longitude,
             @Param("radiusMeters") double radiusMeters);
+
+    @Query(value = """
+            select a from Artisan a
+            left join fetch a.trade t
+            where (:status is null or a.status = :status)
+              and (:verificationStatus is null or a.verified = :verificationStatus)
+              and (:hasKeyword = false
+                or lower(a.firstName) like lower(concat('%', :keyword, '%'))
+                or lower(a.lastName) like lower(concat('%', :keyword, '%'))
+                or lower(coalesce(a.email, '')) like lower(concat('%', :keyword, '%'))
+                or lower(a.phone) like lower(concat('%', :keyword, '%'))
+                or lower(coalesce(t.name, '')) like lower(concat('%', :keyword, '%')))
+            order by a.createdAt desc, a.id desc
+            """, countQuery = """
+            select count(a) from Artisan a
+            left join a.trade t
+            where (:status is null or a.status = :status)
+              and (:verificationStatus is null or a.verified = :verificationStatus)
+              and (:hasKeyword = false
+                or lower(a.firstName) like lower(concat('%', :keyword, '%'))
+                or lower(a.lastName) like lower(concat('%', :keyword, '%'))
+                or lower(coalesce(a.email, '')) like lower(concat('%', :keyword, '%'))
+                or lower(a.phone) like lower(concat('%', :keyword, '%'))
+                or lower(coalesce(t.name, '')) like lower(concat('%', :keyword, '%')))
+            """)
+    Page<Artisan> searchAdmin(
+            @Param("status") UserStatus status,
+            @Param("verificationStatus") VerificationStatus verificationStatus,
+            @Param("hasKeyword") boolean hasKeyword,
+            @Param("keyword") String keyword,
+            Pageable pageable);
 
 }

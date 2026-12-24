@@ -2,13 +2,19 @@ package com.sanaaty.sanaaty_back_end.admin.service;
 
 import java.util.UUID;
 
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.sanaaty.sanaaty_back_end.admin.dto.response.AdminAccountStatusResponse;
+import com.sanaaty.sanaaty_back_end.admin.dto.response.AdminArtisanResponse;
+import com.sanaaty.sanaaty_back_end.admin.dto.response.AdminCustomerResponse;
 import com.sanaaty.sanaaty_back_end.admin.dto.response.AdminDashboardResponse;
+import com.sanaaty.sanaaty_back_end.admin.dto.response.AdminPageResponse;
+import com.sanaaty.sanaaty_back_end.admin.dto.response.AdminProductResponse;
+import com.sanaaty.sanaaty_back_end.admin.dto.response.AdminShopResponse;
 import com.sanaaty.sanaaty_back_end.admin.dto.response.ShopVerificationStatusResponse;
 import com.sanaaty.sanaaty_back_end.products.enums.ProductModerationStatus;
 import com.sanaaty.sanaaty_back_end.products.enums.ProductPublicationStatus;
@@ -27,6 +33,8 @@ import com.sanaaty.sanaaty_back_end.users.repository.CustomerRepository;
 
 @Service
 public class AdminService {
+
+    private static final int MAX_PAGE_SIZE = 100;
 
     private final CustomerRepository customerRepository;
     private final ArtisanRepository artisanRepository;
@@ -74,6 +82,78 @@ public class AdminService {
                 openReports + inReviewReports);
     }
 
+    @Transactional(readOnly = true)
+    public AdminPageResponse<AdminCustomerResponse> listCustomers(
+            UserStatus status,
+            String keyword,
+            int page,
+            int size) {
+        validatePagination(page, size);
+        String normalizedKeyword = normalizeKeyword(keyword);
+        return AdminPageResponse.from(customerRepository
+                .searchAdmin(
+                        status,
+                        normalizedKeyword != null,
+                        normalizedKeyword == null ? "" : normalizedKeyword,
+                        PageRequest.of(page, size))
+                .map(AdminCustomerResponse::from));
+    }
+
+    @Transactional(readOnly = true)
+    public AdminPageResponse<AdminArtisanResponse> listArtisans(
+            UserStatus status,
+            VerificationStatus verificationStatus,
+            String keyword,
+            int page,
+            int size) {
+        validatePagination(page, size);
+        String normalizedKeyword = normalizeKeyword(keyword);
+        return AdminPageResponse.from(artisanRepository
+                .searchAdmin(
+                        status,
+                        verificationStatus,
+                        normalizedKeyword != null,
+                        normalizedKeyword == null ? "" : normalizedKeyword,
+                        PageRequest.of(page, size))
+                .map(AdminArtisanResponse::from));
+    }
+
+    @Transactional(readOnly = true)
+    public AdminPageResponse<AdminShopResponse> listShops(
+            ShopVerificationStatus verificationStatus,
+            String keyword,
+            int page,
+            int size) {
+        validatePagination(page, size);
+        String normalizedKeyword = normalizeKeyword(keyword);
+        return AdminPageResponse.from(shopRepository
+                .searchAdmin(
+                        verificationStatus,
+                        normalizedKeyword != null,
+                        normalizedKeyword == null ? "" : normalizedKeyword,
+                        PageRequest.of(page, size))
+                .map(AdminShopResponse::from));
+    }
+
+    @Transactional(readOnly = true)
+    public AdminPageResponse<AdminProductResponse> listProducts(
+            ProductPublicationStatus publicationStatus,
+            ProductModerationStatus moderationStatus,
+            String keyword,
+            int page,
+            int size) {
+        validatePagination(page, size);
+        String normalizedKeyword = normalizeKeyword(keyword);
+        return AdminPageResponse.from(productRepository
+                .searchAdmin(
+                        publicationStatus,
+                        moderationStatus,
+                        normalizedKeyword != null,
+                        normalizedKeyword == null ? "" : normalizedKeyword,
+                        PageRequest.of(page, size))
+                .map(AdminProductResponse::from));
+    }
+
     @Transactional
     public AdminAccountStatusResponse updateCustomerStatus(UUID customerId, UserStatus status) {
         validateModerationAccountStatus(status);
@@ -112,6 +192,24 @@ public class AdminService {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Only ACTIVE and SUSPENDED account statuses are supported.");
+        }
+    }
+
+    private String normalizeKeyword(String keyword) {
+        if (keyword == null || keyword.isBlank()) {
+            return null;
+        }
+        return keyword.trim();
+    }
+
+    private void validatePagination(int page, int size) {
+        if (page < 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "page must be zero or greater.");
+        }
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "size must be between 1 and " + MAX_PAGE_SIZE + ".");
         }
     }
 

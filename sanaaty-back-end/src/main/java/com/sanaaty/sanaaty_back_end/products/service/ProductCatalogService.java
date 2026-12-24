@@ -96,6 +96,29 @@ public class ProductCatalogService {
             ProductCatalogSort sort,
             int page,
             int size) {
+        return search(
+                keyword, categoryId, minimumPrice, maximumPrice, condition, brand,
+                availability, sellerType, city, latitude, longitude, radiusKm, null, sort, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public ProductCatalogPageResponse search(
+            String keyword,
+            UUID categoryId,
+            BigDecimal minimumPrice,
+            BigDecimal maximumPrice,
+            ProductCondition condition,
+            String brand,
+            ProductAvailabilityStatus availability,
+            SellerType sellerType,
+            String city,
+            Double latitude,
+            Double longitude,
+            Double radiusKm,
+            UUID shopId,
+            ProductCatalogSort sort,
+            int page,
+            int size) {
         validatePagination(page, size);
         validatePrice(minimumPrice, "minimumPrice");
         validatePrice(maximumPrice, "maximumPrice");
@@ -142,6 +165,7 @@ public class ProductCatalogService {
                             sellerType,
                             normalizedCity,
                             escapeLike(normalizedCity),
+                            shopId,
                             effectiveSort.name(),
                             PageRequest.of(page, size))
                     .map(ProductCatalogItemResponse::from);
@@ -153,9 +177,9 @@ public class ProductCatalogService {
                 geoCriteria.latitude(),
                 geoCriteria.longitude(),
                 geoCriteria.radiusMeters())) {
-            UUID shopId = (UUID) row[0];
+            UUID nearbyShopId = (UUID) row[0];
             Double distanceMeters = ((Number) row[1]).doubleValue();
-            distanceByShopId.put(shopId, GeoCoordinateValidator.roundDistanceKm(distanceMeters));
+            distanceByShopId.put(nearbyShopId, GeoCoordinateValidator.roundDistanceKm(distanceMeters));
         }
         if (distanceByShopId.isEmpty()) {
             return ProductCatalogPageResponse.from(Page.empty(PageRequest.of(page, size)));
@@ -180,6 +204,7 @@ public class ProductCatalogService {
                 sellerType,
                 normalizedCity,
                 escapeLike(normalizedCity),
+                shopId,
                 effectiveSort.name(),
                 PageRequest.of(0, 1000));
 

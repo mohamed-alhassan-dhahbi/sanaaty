@@ -102,6 +102,27 @@ class ProductCatalogServiceIntegrationTest {
     }
 
     @Test
+    void filtersPublicCatalogByShop() {
+        ProductCategory category = createCategory("Shop filter", true, null);
+        Shop firstShop = createShop(SellerType.BOUTIQUE, "Tunis");
+        Shop secondShop = createShop(SellerType.BOUTIQUE, "Sousse");
+        Product firstProduct = createProduct(
+                firstShop, category, "First shop item", "Brand", "10.00",
+                ProductPublicationStatus.ACTIVE, ProductModerationStatus.NORMAL);
+        createProduct(
+                secondShop, category, "Second shop item", "Brand", "20.00",
+                ProductPublicationStatus.ACTIVE, ProductModerationStatus.NORMAL);
+
+        ProductCatalogPageResponse response = catalogService.search(
+                null, null, null, null, null, null, null, null, null,
+                null, null, null, firstShop.getId(),
+                ProductCatalogSort.NEWEST, 0, 20);
+
+        assertEquals(1, response.totalElements());
+        assertEquals(firstProduct.getId(), response.content().get(0).id());
+    }
+
+    @Test
     void sortsAndPaginatesResultsAndExcludesCategoriesUnderInactiveAncestors() {
         ProductCategory parent = createCategory("Inactive parent", false, null);
         ProductCategory child = createCategory("Active child", true, parent);

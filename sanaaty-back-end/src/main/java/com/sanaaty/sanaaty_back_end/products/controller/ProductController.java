@@ -66,18 +66,14 @@ public class ProductController {
             @RequestParam(required = false) Double latitude,
             @RequestParam(required = false) Double longitude,
             @RequestParam(required = false) Double radiusKm,
+            @RequestParam(required = false) UUID shopId,
             @RequestParam(required = false) ProductCatalogSort sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        if (latitude == null && longitude == null && radiusKm == null) {
-            return productCatalogService.search(
-                    keyword, categoryId, minimumPrice, maximumPrice, condition,
-                    brand, availability, sellerType, city, sort, page, size);
-        }
         return productCatalogService.search(
                 keyword, categoryId, minimumPrice, maximumPrice, condition,
                 brand, availability, sellerType, city,
-                latitude, longitude, radiusKm, sort, page, size);
+                latitude, longitude, radiusKm, shopId, sort, page, size);
     }
 
     @GetMapping("/{productId}")

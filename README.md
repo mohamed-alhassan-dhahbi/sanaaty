@@ -136,7 +136,7 @@ matches V1.
 | Service | URL |
 |---|---|
 | Web frontend | http://localhost:3000 |
-| Spring Boot backend | http://localhost:8080 |
+| Spring Boot backend | http://localhost:8082 (port hôte `BACKEND_PORT`) |
 | PostgreSQL | localhost:5433 |
 
 The PostgreSQL host port assumes Docker Compose maps `5433:5432`. The backend connects internally through `db:5432`.
@@ -154,6 +154,30 @@ npx expo start
 ```
 
 Scan the QR code using Expo Go, or press `a` to launch an Android emulator.
+
+### 6. Lancer les tests E2E web
+
+La suite Playwright vit dans `e2e/` et démarre sa propre stack isolée (PostgreSQL/PostGIS, Mailpit, backend Spring Boot et deux instances Next.js) :
+
+```bash
+cd e2e
+npm install
+npm test
+```
+
+Prérequis, ports utilisés, scénarios couverts et options (`E2E_REBUILD_BACKEND`, `E2E_KEEP`, `E2E_CHANNEL`, etc.) : voir [`e2e/README.md`](e2e/README.md).
+
+### 7. Remplir la base avec des données de démonstration
+
+Avec la stack locale démarrée (`sanaaty-db`, `sanaaty-backend`, `sanaaty-frontend`) :
+
+```bash
+node infrastructure/db/seed/seed-demo.mjs
+```
+
+Le script insère des données réalistes réparties sur les 6 derniers mois (comptes, artisans, boutiques, produits, demandes, favoris, signalements, campagnes et événements, journal admin) et ajoute des photos de démo via l'API. Il est idempotent et utilise `BACKEND_PORT` (défaut `8082`) ou `BACKEND_URL`.
+
+Comptes de démonstration (mot de passe `Sanaaty2026!`) : `admin@sanaaty.demo`, `client1@sanaaty.demo` à `client8@sanaaty.demo`, `artisan1@sanaaty.demo` à `artisan8@sanaaty.demo`.
 
 ## 🐳 Docker Commands
 

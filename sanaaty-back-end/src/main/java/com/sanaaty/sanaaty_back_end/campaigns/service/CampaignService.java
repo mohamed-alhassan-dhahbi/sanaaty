@@ -4,6 +4,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
@@ -12,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.sanaaty.sanaaty_back_end.admin.dto.response.AdminPageResponse;
 import com.sanaaty.sanaaty_back_end.campaigns.dto.request.CreateCampaignRequest;
 import com.sanaaty.sanaaty_back_end.campaigns.dto.response.CampaignResponse;
 import com.sanaaty.sanaaty_back_end.campaigns.dto.response.PublicSponsoredItemResponse;
@@ -115,6 +118,22 @@ public class CampaignService {
         }
         campaign.setStatus(CampaignStatus.PENDING_APPROVAL);
         return toResponse(campaignRepository.saveAndFlush(campaign));
+    }
+
+    @Transactional(readOnly = true)
+    public AdminPageResponse<CampaignResponse> listAdminCampaigns(
+            CampaignStatus status, int page, int size) {
+        if (page < 0) {
+            throw badRequest("page must be zero or greater.");
+        }
+        if (size < 1 || size > 100) {
+            throw badRequest("size must be between 1 and 100.");
+        }
+        PageRequest pageable = PageRequest.of(page, size);
+        Page<AdCampaign> results = status == null
+                ? campaignRepository.findAllByOrderByCreatedAtDesc(pageable)
+                : campaignRepository.findAllByStatusOrderByCreatedAtDesc(status, pageable);
+        return AdminPageResponse.from(results.map(this::toResponse));
     }
 
     @Transactional

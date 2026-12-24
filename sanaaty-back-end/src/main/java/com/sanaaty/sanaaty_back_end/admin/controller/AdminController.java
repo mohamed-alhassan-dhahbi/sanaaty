@@ -8,14 +8,25 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.sanaaty.sanaaty_back_end.admin.dto.request.AccountStatusRequest;
 import com.sanaaty.sanaaty_back_end.admin.dto.request.ShopVerificationStatusRequest;
 import com.sanaaty.sanaaty_back_end.admin.dto.response.AdminAccountStatusResponse;
+import com.sanaaty.sanaaty_back_end.admin.dto.response.AdminArtisanResponse;
+import com.sanaaty.sanaaty_back_end.admin.dto.response.AdminCustomerResponse;
 import com.sanaaty.sanaaty_back_end.admin.dto.response.AdminDashboardResponse;
+import com.sanaaty.sanaaty_back_end.admin.dto.response.AdminPageResponse;
+import com.sanaaty.sanaaty_back_end.admin.dto.response.AdminProductResponse;
+import com.sanaaty.sanaaty_back_end.admin.dto.response.AdminShopResponse;
 import com.sanaaty.sanaaty_back_end.admin.dto.response.ShopVerificationStatusResponse;
 import com.sanaaty.sanaaty_back_end.admin.service.AdminService;
+import com.sanaaty.sanaaty_back_end.products.enums.ProductModerationStatus;
+import com.sanaaty.sanaaty_back_end.products.enums.ProductPublicationStatus;
+import com.sanaaty.sanaaty_back_end.shops.enums.ShopVerificationStatus;
+import com.sanaaty.sanaaty_back_end.users.enums.UserStatus;
+import com.sanaaty.sanaaty_back_end.users.enums.VerificationStatus;
 
 import jakarta.validation.Valid;
 
@@ -33,6 +44,44 @@ public class AdminController {
     @GetMapping("/dashboard")
     public AdminDashboardResponse getDashboard() {
         return adminService.getDashboard();
+    }
+
+    @GetMapping("/customers")
+    public AdminPageResponse<AdminCustomerResponse> listCustomers(
+            @RequestParam(required = false) UserStatus status,
+            @RequestParam(required = false, name = "q") String keyword,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return adminService.listCustomers(status, keyword, page, size);
+    }
+
+    @GetMapping("/artisans")
+    public AdminPageResponse<AdminArtisanResponse> listArtisans(
+            @RequestParam(required = false) UserStatus status,
+            @RequestParam(required = false) VerificationStatus verificationStatus,
+            @RequestParam(required = false, name = "q") String keyword,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return adminService.listArtisans(status, verificationStatus, keyword, page, size);
+    }
+
+    @GetMapping("/shops")
+    public AdminPageResponse<AdminShopResponse> listShops(
+            @RequestParam(required = false) ShopVerificationStatus verificationStatus,
+            @RequestParam(required = false, name = "q") String keyword,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return adminService.listShops(verificationStatus, keyword, page, size);
+    }
+
+    @GetMapping("/products")
+    public AdminPageResponse<AdminProductResponse> listProducts(
+            @RequestParam(required = false) ProductPublicationStatus publicationStatus,
+            @RequestParam(required = false) ProductModerationStatus moderationStatus,
+            @RequestParam(required = false, name = "q") String keyword,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return adminService.listProducts(publicationStatus, moderationStatus, keyword, page, size);
     }
 
     @PatchMapping("/customers/{customerId}/status")

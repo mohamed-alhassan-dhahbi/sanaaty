@@ -13,6 +13,8 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.UUID;
 
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.RequestDispatcher;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -84,11 +86,36 @@ class AuthorizationSecurityIntegrationTest {
     }
 
     @Test
+    void anonymousVisitorCanReadPublicTradeCatalog() throws Exception {
+        when(tradeCatalogService.getActiveTrades()).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/trades"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/trades/{tradeId}/specialties", UUID.randomUUID()))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void anonymousVisitorCanRequestProductDetailsButNotSellerInventory() throws Exception {
         mockMvc.perform(get("/api/products/{productId}", UUID.randomUUID()))
                 .andExpect(status().isNotFound());
 
         mockMvc.perform(get("/api/products/me"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void errorDispatchKeepsOriginalStatusForAnonymousVisitors() throws Exception {
+        mockMvc.perform(get("/error")
+                        .with(request -> {
+                            request.setDispatcherType(DispatcherType.ERROR);
+                            request.setAttribute(RequestDispatcher.ERROR_STATUS_CODE, 404);
+                            return request;
+                        }))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(get("/error"))
                 .andExpect(status().isUnauthorized());
     }
 

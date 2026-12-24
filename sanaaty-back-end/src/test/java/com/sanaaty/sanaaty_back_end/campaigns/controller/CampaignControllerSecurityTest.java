@@ -26,6 +26,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.sanaaty.sanaaty_back_end.admin.dto.response.AdminPageResponse;
 import com.sanaaty.sanaaty_back_end.auth.config.SecurityConfig;
 import com.sanaaty.sanaaty_back_end.auth.security.JwtAuthenticationFilter;
 import com.sanaaty.sanaaty_back_end.auth.security.JwtService;
@@ -77,6 +78,9 @@ class CampaignControllerSecurityTest {
         mockMvc.perform(get("/api/campaigns/me"))
                 .andExpect(status().isUnauthorized());
 
+        mockMvc.perform(get("/api/admin/campaigns"))
+                .andExpect(status().isUnauthorized());
+
         mockMvc.perform(patch("/api/admin/campaigns/{id}/approve", campaignId))
                 .andExpect(status().isUnauthorized());
 
@@ -87,6 +91,8 @@ class CampaignControllerSecurityTest {
     @WithMockUser(roles = "CUSTOMER")
     void customerCannotAccessAdminCampaignEndpoints() throws Exception {
         UUID id = UUID.randomUUID();
+        mockMvc.perform(get("/api/admin/campaigns"))
+                .andExpect(status().isForbidden());
         mockMvc.perform(patch("/api/admin/campaigns/{id}/approve", id))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/admin/campaigns/expire"))
@@ -104,7 +110,13 @@ class CampaignControllerSecurityTest {
                         id, UUID.randomUUID(), CampaignTargetType.SHOP, null,
                         "Promo", BigDecimal.ZERO, Instant.now(), Instant.now().plusSeconds(3600),
                         CampaignStatus.ACTIVE, "Sponsorisé", 0, 0, Instant.now(), Instant.now()));
+        when(campaignService.listAdminCampaigns(null, 0, 20))
+                .thenReturn(new AdminPageResponse<>(List.of(), 0, 20, 0, 0, true, true, true));
         when(campaignService.expireEndedCampaigns(any(Instant.class))).thenReturn(2);
+
+        mockMvc.perform(get("/api/admin/campaigns"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray());
 
         mockMvc.perform(patch("/api/admin/campaigns/{id}/approve", id))
                 .andExpect(status().isOk())

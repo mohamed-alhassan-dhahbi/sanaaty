@@ -1,0 +1,24 @@
+services:
+  db:
+    image: postgis/postgis:16-3.5
+    container_name: sanaaty-e2e-db
+    environment:
+      POSTGRES_DB: sanaaty_e2e
+      POSTGRES_USER: sanaaty
+      POSTGRES_PASSWORD: sanaaty_e2e
+    ports:
+      - "55433:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sanaaty -d sanaaty_e2e"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: sanaaty-e2e-mailpit
+    ports:
+      - "18025:1025"
+      - "18080:8025"

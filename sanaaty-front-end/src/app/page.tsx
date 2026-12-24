@@ -1,69 +1,165 @@
-import Image from "next/image";
+import Link from "next/link";
+import { Badge } from "@/components/ui/Badge";
 
-export default function Home() {
+const QUICK_CATEGORIES = [
+  {
+    href: "/services",
+    title: "Services",
+    description: "Plomberie, électricité, menuiserie, réparation et installation.",
+    accent: "bg-brand-primary text-brand-white",
+    cta: "Explorer les services",
+  },
+  {
+    href: "/artisans",
+    title: "Artisans",
+    description: "Professionnels proches de chez vous, avec statut vérifié clair.",
+    accent: "bg-brand-cyan text-brand-black",
+    cta: "Trouver un artisan",
+  },
+  {
+    href: "/marketplace",
+    title: "Marketplace",
+    description: "Produits neufs et d'occasion publiés par des vendeurs locaux.",
+    accent: "bg-brand-primary text-brand-white",
+    cta: "Voir le catalogue",
+  },
+  {
+    href: "/boutiques",
+    title: "Boutiques",
+    description: "Découvrez les pages boutique et catalogues de proximité.",
+    accent: "bg-brand-violet text-brand-white",
+    cta: "Parcourir les boutiques",
+  },
+];
+
+export default function HomePage() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <div className="bg-brand-white text-brand-black">
+      {/* Hero */}
+      <section className="bg-brand-primary text-brand-white">
+        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+          <div className="max-w-3xl space-y-6">
+            <Badge variant="sponsored">Sana3ty V1 • Tunisie</Badge>
+            <h1 className="text-h1 sm:text-[40px] sm:leading-tight text-brand-white">
+              Trouvez un artisan qualifié, un service ou un produit près de chez
+              vous.
+            </h1>
+            <p className="text-body text-white/85">
+              Consultez librement les fiches publiques. Connectez-vous uniquement
+              pour contacter un professionnel, enregistrer vos favoris ou
+              publier une annonce.
+            </p>
+            <div className="flex flex-wrap gap-3 pt-2">
+              <Link
+                href="/marketplace"
+                className="inline-flex min-h-12 items-center justify-center rounded-lg bg-brand-cyan px-6 text-base font-medium text-brand-black transition-colors hover:bg-[#53aec4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              >
+                Explorer le Marketplace
+              </Link>
+              <Link
+                href="/assistant"
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-brand-violet px-6 text-base font-medium text-brand-white transition-colors hover:bg-[#674a96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan"
+              >
+                <span aria-hidden="true">✦</span>
+                Essayer l’Assistant IA
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Main Navigation Cards */}
+      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+        <div className="mb-8 space-y-2">
+          <h2 className="text-h2 text-brand-primary">Accès rapide</h2>
+          <p className="text-secondary-body text-neutral-700">
+            Une navigation claire entre les services locaux, les professionnels
+            et le catalogue produits.
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {QUICK_CATEGORIES.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="group flex flex-col justify-between rounded-xl border border-neutral-200 bg-brand-white p-6 transition-colors hover:border-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+            >
+              <div className="space-y-3">
+                <span
+                  className={`inline-block rounded-lg px-3 py-1 text-caption font-semibold ${item.accent}`}
+                >
+                  {item.title}
+                </span>
+                <h3 className="text-h3 text-brand-primary">{item.title}</h3>
+                <p className="text-secondary-body text-neutral-700">
+                  {item.description}
+                </p>
+              </div>
+              <span className="mt-6 text-sm font-medium text-brand-primary group-hover:underline">
+                {item.cta} →
+              </span>
+            </Link>
+          ))}
         </div>
-      </main>
+      </section>
+
+      {/* Assistant IA Callout */}
+      <section className="border-y border-neutral-200 bg-[#1B1464]/[0.03]">
+        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 px-4 py-12 sm:px-6 md:flex-row md:items-center lg:px-8">
+          <div className="max-w-2xl space-y-2">
+            <p className="text-accent text-brand-violet">Assistant intelligent</p>
+            <h2 className="text-h2 text-brand-primary">
+              Décrivez votre besoin en langage naturel
+            </h2>
+            <p className="text-body text-neutral-800">
+              Exemple : « Je cherche une perceuse occasion à moins de 250 DT à
+              Tunis ». L’assistant interprète la demande et affiche uniquement
+              des résultats réels Sana3ty.
+            </p>
+          </div>
+          <Link
+            href="/assistant"
+            className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-lg bg-brand-violet px-6 text-base font-medium text-brand-white transition-colors hover:bg-[#674a96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+          >
+            <span aria-hidden="true">✦</span>
+            Ouvrir l’Assistant IA
+          </Link>
+        </div>
+      </section>
+
+      {/* Trust Principles */}
+      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+        <h2 className="text-h2 mb-6 text-brand-primary">Confiance & clarté</h2>
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+          <div className="rounded-xl border border-neutral-200 p-6 space-y-2">
+            <Badge variant="verified">Vérifié</Badge>
+            <h3 className="text-h3 text-brand-black">Profils transparents</h3>
+            <p className="text-secondary-body text-neutral-700">
+              Le statut de vérification et la disponibilité réelle sont toujours
+              clairement indiqués.
+            </p>
+          </div>
+          <div className="rounded-xl border border-neutral-200 p-6 space-y-2">
+            <Badge variant="sponsored">Sponsorisé</Badge>
+            <h3 className="text-h3 text-brand-black">
+              Publicité clairement identifiée
+            </h3>
+            <p className="text-secondary-body text-neutral-700">
+              Les campagnes sponsorisées portent toujours une étiquette visible
+              et se distinguent des résultats organiques.
+            </p>
+          </div>
+          <div className="rounded-xl border border-neutral-200 p-6 space-y-2">
+            <Badge variant="inStock">Contacts protégés</Badge>
+            <h3 className="text-h3 text-brand-black">Vie privée respectée</h3>
+            <p className="text-secondary-body text-neutral-700">
+              Aucun numéro privé n’est exposé aux visiteurs non connectés et la
+              géolocalisation reste facultative.
+            </p>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

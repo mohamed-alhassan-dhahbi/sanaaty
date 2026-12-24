@@ -17,11 +17,13 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.sanaaty.sanaaty_back_end.auth.dto.request.CustomerRegistrationRequest;
 import com.sanaaty.sanaaty_back_end.auth.dto.request.LoginRequest;
@@ -62,6 +64,19 @@ class AuthServiceEmailFlowTest {
                 authenticationManager,
                 userDetailsService,
                 emailOtpService);
+    }
+
+    @Test
+    void registrationRejectsAnAlreadyExistingCustomerAccount() {
+        when(customerRepository.existsByEmail("customer@example.test")).thenReturn(true);
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> authService.registerCustomer(new CustomerRegistrationRequest(
+                        "Test", "Customer", "customer@example.test", "12345678", "password123")));
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+        verify(customerRepository, never()).save(any(Customer.class));
+        verifyNoInteractions(emailOtpService, jwtService, passwordEncoder);
     }
 
     @Test
