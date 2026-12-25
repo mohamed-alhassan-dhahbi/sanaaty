@@ -21,11 +21,11 @@ npx expo start --web    # aperçu navigateur (nécessite CORS_ALLOWED_ORIGINS)
 
 | Variable | Défaut | Rôle |
 |---|---|---|
-| `EXPO_PUBLIC_API_URL` | `http://localhost:8080` | URL publique du backend Spring Boot |
+| `EXPO_PUBLIC_API_URL` | `http://localhost:8082` | URL publique du backend Spring Boot |
 | `EXPO_PUBLIC_AI_SERVICE_URL` | `http://localhost:3001` | URL du service IA NestJS |
 
 Sur un appareil physique, remplacez `localhost` par l'IP LAN de la machine :
-`EXPO_PUBLIC_API_URL=http://192.168.1.20:8080 EXPO_PUBLIC_AI_SERVICE_URL=http://192.168.1.20:3001 npx expo start`.
+`EXPO_PUBLIC_API_URL=http://192.168.1.20:8082 EXPO_PUBLIC_AI_SERVICE_URL=http://192.168.1.20:3001 npx expo start`.
 N'exposez jamais de secret (`INTERNAL_SERVICE_API_KEY`, clé Gemini, `JWT_SECRET`) dans une variable `EXPO_PUBLIC_*`.
 
 ### Aperçu web et CORS

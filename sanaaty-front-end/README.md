@@ -9,18 +9,18 @@ Handlers Next.js.
 ## Prérequis
 
 - Node.js 22+
-- API Spring Boot démarrée (`sanaaty-back-end/`, par défaut sur `http://localhost:8080`)
+- API Spring Boot démarrée (`sanaaty-back-end/`, par défaut sur `http://localhost:8082` via Docker Compose, ou `8080` en exécution directe)
 
 ## Variables d'environnement
 
 | Variable | Portée | Défaut | Rôle |
 |---|---|---|---|
-| `NEXT_PUBLIC_API_URL` | navigateur + serveur | `http://localhost:8080` | Base publique de l'API (images produits) |
+| `NEXT_PUBLIC_API_URL` | navigateur + serveur | `http://localhost:8082` | Base publique de l'API (images produits) |
 | `API_INTERNAL_URL` | serveur uniquement | valeur de `NEXT_PUBLIC_API_URL` | Base utilisée par le rendu serveur (ex. `http://backend:8080` en Docker) |
 | `AI_SERVICE_URL` | serveur uniquement | `http://localhost:3001` | Base du service IA NestJS (`sanaaty-ai-service`), appelée uniquement par le Route Handler `/api/assistant/search` |
 
 En Docker Compose (`infrastructure/docker-compose.yml`), `NEXT_PUBLIC_API_URL`
-vaut `http://localhost:8080` (navigateur) et `API_INTERNAL_URL` vaut
+vaut `http://localhost:8082` (navigateur) et `API_INTERNAL_URL` vaut
 `http://backend:8080` (réseau interne). Le service IA NestJS n'est pas encore
 intégré à Docker Compose (T10.3) : le lancer séparément et définir
 `AI_SERVICE_URL` côté serveur Next (`http://host.docker.internal:3001` si Next

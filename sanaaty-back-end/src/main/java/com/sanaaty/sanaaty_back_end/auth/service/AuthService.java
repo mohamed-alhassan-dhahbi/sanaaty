@@ -20,7 +20,6 @@ import com.sanaaty.sanaaty_back_end.users.repository.ArtisanRepository;
 import com.sanaaty.sanaaty_back_end.users.repository.CustomerRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
 import org.springframework.mail.MailException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -29,7 +28,6 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Optional;
 
@@ -37,6 +35,8 @@ import java.util.Optional;
 public class AuthService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AuthService.class);
+    private static final String REGISTRATION_ACCEPTED_MESSAGE =
+            "Un code de vérification a été envoyé par e-mail.";
 
     private final CustomerRepository customerRepository;
     private final ArtisanRepository artisanRepository;
@@ -46,6 +46,7 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final UserDetailsService userDetailsService;
     private final EmailOtpService emailOtpService;
+    private final LoginRateLimiter loginRateLimiter;
 
     public AuthService(
             CustomerRepository customerRepository,
@@ -55,7 +56,8 @@ public class AuthService {
             JwtService jwtService,
             AuthenticationManager authenticationManager,
             UserDetailsService userDetailsService,
-            EmailOtpService emailOtpService) {
+            EmailOtpService emailOtpService,
+            LoginRateLimiter loginRateLimiter) {
         this.customerRepository = customerRepository;
         this.artisanRepository = artisanRepository;
         this.adminRepository = adminRepository;
@@ -64,12 +66,16 @@ public class AuthService {
         this.authenticationManager = authenticationManager;
         this.userDetailsService = userDetailsService;
         this.emailOtpService = emailOtpService;
+        this.loginRateLimiter = loginRateLimiter;
     }
 
     @Transactional
     public AuthOperationResponse registerCustomer(CustomerRegistrationRequest request) {
-        if (customerRepository.existsByEmail(request.email()) || customerRepository.existsByPhone(request.phone())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Account already exists");
+        Optional<Customer> existingCustomer = customerRepository.findByEmail(request.email())
+                .or(() -> customerRepository.findByPhone(request.phone()));
+        if (existingCustomer.isPresent()) {
+            sendExistingAccountNoticeWithoutEnumeration(existingCustomer.get());
+            return new AuthOperationResponse(REGISTRATION_ACCEPTED_MESSAGE);
         }
 
         Customer customer = new Customer();
@@ -82,13 +88,16 @@ public class AuthService {
 
         Customer savedCustomer = customerRepository.save(customer);
         emailOtpService.issue(savedCustomer, AccountType.CUSTOMER, EmailOtpPurpose.EMAIL_VERIFICATION);
-        return new AuthOperationResponse("Un code de vérification a été envoyé par e-mail.");
+        return new AuthOperationResponse(REGISTRATION_ACCEPTED_MESSAGE);
     }
 
     @Transactional
     public AuthOperationResponse registerArtisan(ArtisanRegistrationRequest request) {
-        if (artisanRepository.existsByEmail(request.email()) || artisanRepository.existsByPhone(request.phone())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Account already exists");
+        Optional<Artisan> existingArtisan = artisanRepository.findByEmail(request.email())
+                .or(() -> artisanRepository.findByPhone(request.phone()));
+        if (existingArtisan.isPresent()) {
+            sendExistingAccountNoticeWithoutEnumeration(existingArtisan.get());
+            return new AuthOperationResponse(REGISTRATION_ACCEPTED_MESSAGE);
         }
 
         Artisan artisan = new Artisan();
@@ -103,7 +112,7 @@ public class AuthService {
 
         Artisan savedArtisan = artisanRepository.save(artisan);
         emailOtpService.issue(savedArtisan, AccountType.ARTISAN, EmailOtpPurpose.EMAIL_VERIFICATION);
-        return new AuthOperationResponse("Un code de vérification a été envoyé par e-mail.");
+        return new AuthOperationResponse(REGISTRATION_ACCEPTED_MESSAGE);
     }
 
     @Transactional
@@ -159,6 +168,7 @@ public class AuthService {
     }
 
     public AuthResponse login(LoginRequest request) {
+        loginRateLimiter.checkAndRecord(request.identifier());
         authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.identifier(), request.password())
         );
@@ -216,6 +226,15 @@ public class AuthService {
         } catch (MailException exception) {
             emailOtpService.discard(accountType, account.getId(), purpose);
             LOGGER.error("Authentication OTP email delivery failed ({})",
+                    exception.getClass().getSimpleName());
+        }
+    }
+
+    private void sendExistingAccountNoticeWithoutEnumeration(User account) {
+        try {
+            emailOtpService.sendExistingAccountAttemptNotice(account);
+        } catch (MailException exception) {
+            LOGGER.error("Existing account notice email delivery failed ({})",
                     exception.getClass().getSimpleName());
         }
     }

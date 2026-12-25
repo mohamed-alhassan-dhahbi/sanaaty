@@ -12,6 +12,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Duration;
+import java.time.Clock;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -63,20 +65,41 @@ class AuthServiceEmailFlowTest {
                 jwtService,
                 authenticationManager,
                 userDetailsService,
-                emailOtpService);
+                emailOtpService,
+                new LoginRateLimiter(5, Duration.ofSeconds(60), Clock.systemUTC()));
     }
 
     @Test
-    void registrationRejectsAnAlreadyExistingCustomerAccount() {
-        when(customerRepository.existsByEmail("customer@example.test")).thenReturn(true);
+    void registrationWithExistingAccountSendsNoticeWithoutEnumeration() {
+        Customer existingCustomer = verifiedAccount(true);
+        when(customerRepository.findByEmail("customer@example.test")).thenReturn(Optional.of(existingCustomer));
 
-        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
-                () -> authService.registerCustomer(new CustomerRegistrationRequest(
-                        "Test", "Customer", "customer@example.test", "12345678", "password123")));
+        var response = authService.registerCustomer(new CustomerRegistrationRequest(
+                "Test", "Customer", "customer@example.test", "12345678", "password123"));
 
-        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+        assertEquals("Un code de vérification a été envoyé par e-mail.", response.message());
         verify(customerRepository, never()).save(any(Customer.class));
-        verifyNoInteractions(emailOtpService, jwtService, passwordEncoder);
+        verify(emailOtpService).sendExistingAccountAttemptNotice(existingCustomer);
+        verify(emailOtpService, never()).issue(any(), any(), any());
+        verifyNoInteractions(jwtService, passwordEncoder);
+    }
+
+    @Test
+    void loginRejectsSixthAttemptWithinOneMinuteForSameUser() {
+        when(authenticationManager.authenticate(any(Authentication.class)))
+                .thenThrow(new BadCredentialsException("Invalid credentials"));
+
+        for (int i = 0; i < 5; i++) {
+            assertThrows(BadCredentialsException.class,
+                    () -> authService.login(new LoginRequest("customer@example.test", "wrong-password")));
+        }
+
+        ResponseStatusException rateLimited = assertThrows(ResponseStatusException.class,
+                () -> authService.login(new LoginRequest("customer@example.test", "wrong-password")));
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS, rateLimited.getStatusCode());
+
+        assertThrows(BadCredentialsException.class,
+                () -> authService.login(new LoginRequest("other@example.test", "wrong-password")));
     }
 
     @Test

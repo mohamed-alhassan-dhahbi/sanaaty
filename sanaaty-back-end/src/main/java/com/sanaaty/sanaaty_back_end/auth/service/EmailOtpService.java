@@ -82,6 +82,22 @@ public class EmailOtpService {
         emailOtpRepository.deleteByAccountTypeAndAccountIdAndPurpose(accountType, accountId, purpose);
     }
 
+    /**
+     * Notifies an existing account holder when a registration attempt uses their email or phone.
+     */
+    public void sendExistingAccountAttemptNotice(User account) {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(fromAddress);
+        message.setTo(account.getEmail());
+        message.setSubject("Tentative d'inscription avec vos informations Sana3ty");
+        message.setText("Bonjour,\n\nUne tentative de création de compte a été effectuée avec "
+                + "votre adresse e-mail ou votre numéro de téléphone.\n"
+                + "Un compte Sana3ty existe déjà avec ces informations : vous pouvez vous connecter "
+                + "directement ou réinitialiser votre mot de passe si nécessaire.\n\n"
+                + "Si vous n'êtes pas à l'origine de cette demande, vous pouvez ignorer ce message.\n");
+        mailSender.send(message);
+    }
+
     @Transactional
     public boolean consume(
             AccountType accountType,
