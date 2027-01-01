@@ -10,8 +10,10 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import com.sanaaty.sanaaty_back_end.users.entity.Artisan;
 import com.sanaaty.sanaaty_back_end.users.entity.Customer;
 import com.sanaaty.sanaaty_back_end.users.enums.UserStatus;
+import com.sanaaty.sanaaty_back_end.users.enums.VerificationStatus;
 import com.sanaaty.sanaaty_back_end.users.repository.AdminRepository;
 import com.sanaaty.sanaaty_back_end.users.repository.ArtisanRepository;
 import com.sanaaty.sanaaty_back_end.users.repository.CustomerRepository;
@@ -114,6 +116,29 @@ class CustomUserDetailsServiceTest {
                 authority.getAuthority().equals("ROLE_CUSTOMER")));
         assertTrue(user.getAuthorities().stream().anyMatch(authority ->
                 authority.getAuthority().equals("ROLE_SELLER")));
+    }
+
+    @Test
+    void artisanCannotAuthenticateUntilAdminApprovesAccount() {
+        Artisan artisan = new Artisan();
+        artisan.setId(java.util.UUID.randomUUID());
+        artisan.setPhone("+21622334455");
+        artisan.setPasswordHash("encoded-password");
+        artisan.setStatus(UserStatus.ACTIVE);
+        artisan.setEmailVerified(true);
+        artisan.setVerified(VerificationStatus.PENDING);
+
+        ArtisanRepository artisans = mock(ArtisanRepository.class);
+        when(artisans.findByPhone(artisan.getPhone())).thenReturn(Optional.of(artisan));
+        CustomUserDetailsService service = new CustomUserDetailsService(
+                mock(CustomerRepository.class), artisans, mock(AdminRepository.class), mock(ShopRepository.class));
+
+        UserDetails pendingUser = service.loadUserByUsername(artisan.getPhone());
+        assertFalse(pendingUser.isEnabled());
+
+        artisan.setVerified(VerificationStatus.APPROVED);
+        UserDetails approvedUser = service.loadUserByUsername(artisan.getPhone());
+        assertTrue(approvedUser.isEnabled());
     }
 
     private Customer customer() {

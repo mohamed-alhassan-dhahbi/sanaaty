@@ -1,5 +1,6 @@
 import { StyleSheet, Text, type TextProps, type TextStyle } from 'react-native';
 import { colors, fonts } from '@/constants/theme';
+import { useAppTheme } from '@/providers/ThemeProvider';
 
 export type TextVariant =
   | 'hero'
@@ -105,13 +106,48 @@ export interface AppTextProps extends TextProps {
 }
 
 export function AppText({ variant = 'body', tone, style, ...rest }: AppTextProps) {
+  const { colors: themeColors } = useAppTheme();
+  const dynamicVariantColor: TextStyle | null =
+    variant === 'h1' || variant === 'h2'
+      ? { color: themeColors.primary }
+      : variant === 'h3' || variant === 'body' || variant === 'small' || variant === 'badge'
+        ? { color: themeColors.text }
+        : variant === 'caption' || variant === 'label'
+          ? { color: themeColors.textMuted }
+          : null;
+
+  const dynamicToneColor: TextStyle | null = tone
+    ? {
+        color:
+          tone === 'default'
+            ? themeColors.text
+            : tone === 'muted'
+              ? themeColors.textMuted
+              : tone === 'primary'
+                ? themeColors.primary
+                : tone === 'violet'
+                  ? themeColors.violet
+                  : tone === 'danger'
+                    ? themeColors.danger
+                    : tone === 'success'
+                      ? themeColors.success
+                      : tone === 'warning'
+                        ? themeColors.warning
+                        : tone === 'info'
+                          ? themeColors.info
+                          : themeColors.white,
+      }
+    : null;
+
   return (
     <Text
       {...rest}
       style={[
         styles.base,
         variantStyles[variant],
+        dynamicVariantColor,
         tone ? toneStyles[tone] : null,
+        dynamicToneColor,
         style,
       ]}
     />

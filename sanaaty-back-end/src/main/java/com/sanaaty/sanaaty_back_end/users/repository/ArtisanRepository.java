@@ -25,6 +25,10 @@ public interface ArtisanRepository extends JpaRepository<Artisan, UUID>, JpaSpec
 
     boolean existsByEmail(String email);
 
+    default Optional<Artisan> findByIdentifier(String identifier) {
+        return findByPhone(identifier).or(() -> findByEmail(identifier));
+    }
+
     Optional<Artisan> findByIdAndStatus(UUID id, UserStatus status);
 
     long countByStatus(UserStatus status);

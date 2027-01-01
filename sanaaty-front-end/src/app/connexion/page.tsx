@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AuthPanel } from "@/components/auth/AuthPanel";
 import { apiGet } from "@/lib/api";
 import { readSession, sanitizeNextPath } from "@/lib/session";
+import type { Trade } from "@/lib/types";
 
 export const metadata: Metadata = {
   title: "Connexion — Sana3ty",
@@ -26,6 +27,8 @@ export default async function ConnexionPage({ searchParams }: ConnexionPageProps
     }
   }
 
+  const trades = await apiGet<Trade[]>("/api/trades").catch((): Trade[] => []);
+
   return (
     <section className="mx-auto max-w-3xl space-y-6 px-4 py-10 sm:px-6 lg:px-8">
       <header className="space-y-2">
@@ -35,7 +38,7 @@ export default async function ConnexionPage({ searchParams }: ConnexionPageProps
           favoris ou gérer votre activité sur Sana3ty.
         </p>
       </header>
-      <AuthPanel nextPath={nextPath} />
+      <AuthPanel nextPath={nextPath} trades={trades} />
     </section>
   );
 }

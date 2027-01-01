@@ -147,13 +147,13 @@ public class UserProfileService {
         throw new AccessDeniedException("No supported account role is associated with this session.");
     }
 
-    private User loadCurrentAccount(AccountType accountType, String phone) {
+    private User loadCurrentAccount(AccountType accountType, String identifier) {
         return switch (accountType) {
-            case CUSTOMER -> customerRepository.findByPhone(phone)
+            case CUSTOMER -> customerRepository.findByIdentifier(identifier)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-            case ARTISAN -> artisanRepository.findByPhone(phone)
+            case ARTISAN -> artisanRepository.findByIdentifier(identifier)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-            case ADMIN -> adminRepository.findByPhone(phone)
+            case ADMIN -> adminRepository.findByIdentifier(identifier)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
         };
     }

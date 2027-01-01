@@ -15,20 +15,28 @@ import com.sanaaty.sanaaty_back_end.users.entity.User;
 import com.sanaaty.sanaaty_back_end.users.entity.Admin;
 import com.sanaaty.sanaaty_back_end.users.entity.Artisan;
 import com.sanaaty.sanaaty_back_end.users.entity.Customer;
+import com.sanaaty.sanaaty_back_end.users.enums.UserStatus;
+import com.sanaaty.sanaaty_back_end.users.enums.VerificationStatus;
+import com.sanaaty.sanaaty_back_end.users.profile.dto.request.ArtisanProfileRequest;
+import com.sanaaty.sanaaty_back_end.users.profile.service.ArtisanProfileService;
 import com.sanaaty.sanaaty_back_end.users.repository.AdminRepository;
 import com.sanaaty.sanaaty_back_end.users.repository.ArtisanRepository;
 import com.sanaaty.sanaaty_back_end.users.repository.CustomerRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.mail.MailException;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -47,6 +55,7 @@ public class AuthService {
     private final UserDetailsService userDetailsService;
     private final EmailOtpService emailOtpService;
     private final LoginRateLimiter loginRateLimiter;
+    private final ArtisanProfileService artisanProfileService;
 
     public AuthService(
             CustomerRepository customerRepository,
@@ -57,7 +66,8 @@ public class AuthService {
             AuthenticationManager authenticationManager,
             UserDetailsService userDetailsService,
             EmailOtpService emailOtpService,
-            LoginRateLimiter loginRateLimiter) {
+            LoginRateLimiter loginRateLimiter,
+            ArtisanProfileService artisanProfileService) {
         this.customerRepository = customerRepository;
         this.artisanRepository = artisanRepository;
         this.adminRepository = adminRepository;
@@ -67,52 +77,104 @@ public class AuthService {
         this.userDetailsService = userDetailsService;
         this.emailOtpService = emailOtpService;
         this.loginRateLimiter = loginRateLimiter;
+        this.artisanProfileService = artisanProfileService;
     }
 
     @Transactional
     public AuthOperationResponse registerCustomer(CustomerRegistrationRequest request) {
-        Optional<Customer> existingCustomer = customerRepository.findByEmail(request.email())
-                .or(() -> customerRepository.findByPhone(request.phone()));
+        String email = normalizeBlank(request.email());
+        String phone = normalizeBlank(request.phone());
+        if (email == null && phone == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "L'adresse e-mail ou le numéro de téléphone est obligatoire.");
+        }
+
+        Optional<Customer> existingCustomer = findExistingCustomer(email, phone);
         if (existingCustomer.isPresent()) {
             sendExistingAccountNoticeWithoutEnumeration(existingCustomer.get());
-            return new AuthOperationResponse(REGISTRATION_ACCEPTED_MESSAGE);
+            return new AuthOperationResponse(
+                    email != null
+                            ? REGISTRATION_ACCEPTED_MESSAGE
+                            : "Compte créé avec succès. Vous pouvez maintenant vous connecter.");
         }
 
         Customer customer = new Customer();
         customer.setFirstName(request.firstName());
         customer.setLastName(request.lastName());
-        customer.setEmail(request.email());
-        customer.setEmailVerified(false);
-        customer.setPhone(request.phone());
+        customer.setEmail(email);
+        customer.setEmailVerified(email == null);
+        customer.setPhone(phone);
         customer.setPasswordHash(passwordEncoder.encode(request.password()));
 
         Customer savedCustomer = customerRepository.save(customer);
-        emailOtpService.issue(savedCustomer, AccountType.CUSTOMER, EmailOtpPurpose.EMAIL_VERIFICATION);
-        return new AuthOperationResponse(REGISTRATION_ACCEPTED_MESSAGE);
+        if (email != null) {
+            emailOtpService.issue(savedCustomer, AccountType.CUSTOMER, EmailOtpPurpose.EMAIL_VERIFICATION);
+            return new AuthOperationResponse(REGISTRATION_ACCEPTED_MESSAGE);
+        }
+        return new AuthOperationResponse(
+                "Compte créé avec succès. Vous pouvez maintenant vous connecter avec votre numéro de téléphone.");
     }
 
     @Transactional
     public AuthOperationResponse registerArtisan(ArtisanRegistrationRequest request) {
-        Optional<Artisan> existingArtisan = artisanRepository.findByEmail(request.email())
-                .or(() -> artisanRepository.findByPhone(request.phone()));
+        String email = normalizeBlank(request.email());
+        String phone = normalizeBlank(request.phone());
+        if (email == null && phone == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "L'adresse e-mail ou le numéro de téléphone est obligatoire.");
+        }
+
+        Optional<Artisan> existingArtisan = findExistingArtisan(email, phone);
         if (existingArtisan.isPresent()) {
             sendExistingAccountNoticeWithoutEnumeration(existingArtisan.get());
-            return new AuthOperationResponse(REGISTRATION_ACCEPTED_MESSAGE);
+            return new AuthOperationResponse(
+                    email != null
+                            ? REGISTRATION_ACCEPTED_MESSAGE
+                            : "Compte artisan créé avec succès. Il est en attente de validation par un administrateur.");
         }
 
         Artisan artisan = new Artisan();
         artisan.setFirstName(request.firstName());
         artisan.setLastName(request.lastName());
-        artisan.setEmail(request.email());
-        artisan.setEmailVerified(false);
-        artisan.setPhone(request.phone());
+        artisan.setEmail(email);
+        artisan.setEmailVerified(email == null);
+        artisan.setPhone(phone);
         artisan.setPasswordHash(passwordEncoder.encode(request.password()));
         artisan.setDescription(request.description());
         artisan.setExperience(request.experience());
 
+        if (request.tradeId() != null) {
+            artisanProfileService.applyProfileDetails(
+                    artisan,
+                    new ArtisanProfileRequest(
+                            request.tradeId(),
+                            request.specialtyIds() != null ? request.specialtyIds() : List.of(),
+                            request.services() != null ? request.services() : List.of(),
+                            request.serviceAreas() != null ? request.serviceAreas() : List.of(),
+                            request.openingHours() != null ? request.openingHours() : List.of(),
+                            request.latitude(),
+                            request.longitude()));
+        } else if (hasProfileDetailsWithoutTrade(request)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Le métier est obligatoire.");
+        }
+
         Artisan savedArtisan = artisanRepository.save(artisan);
-        emailOtpService.issue(savedArtisan, AccountType.ARTISAN, EmailOtpPurpose.EMAIL_VERIFICATION);
-        return new AuthOperationResponse(REGISTRATION_ACCEPTED_MESSAGE);
+        if (email != null) {
+            emailOtpService.issue(savedArtisan, AccountType.ARTISAN, EmailOtpPurpose.EMAIL_VERIFICATION);
+            return new AuthOperationResponse(REGISTRATION_ACCEPTED_MESSAGE);
+        }
+        return new AuthOperationResponse(
+                "Compte artisan créé avec succès. Il est en attente de validation par un administrateur.");
+    }
+
+    private boolean hasProfileDetailsWithoutTrade(ArtisanRegistrationRequest request) {
+        return (request.specialtyIds() != null && !request.specialtyIds().isEmpty())
+                || (request.services() != null && !request.services().isEmpty())
+                || (request.serviceAreas() != null && !request.serviceAreas().isEmpty())
+                || (request.openingHours() != null && !request.openingHours().isEmpty())
+                || request.latitude() != null
+                || request.longitude() != null;
     }
 
     @Transactional
@@ -143,6 +205,11 @@ public class AuthService {
 
     @Transactional
     public void requestPasswordReset(EmailAddressRequest request) {
+        if (request.accountType() == AccountType.ADMIN) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "La réinitialisation du mot de passe administrateur n'est pas autorisée.");
+        }
         findAccount(request.accountType(), request.email())
                 .filter(User::isEmailVerified)
                 .ifPresent(account -> sendWithoutEnumeration(
@@ -151,6 +218,11 @@ public class AuthService {
 
     @Transactional
     public boolean resetPassword(ResetPasswordRequest request) {
+        if (request.accountType() == AccountType.ADMIN) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "La réinitialisation du mot de passe administrateur n'est pas autorisée.");
+        }
         Optional<User> account = findAccount(request.accountType(), request.email());
         if (account.isEmpty() || !account.get().isEmailVerified()) {
             return false;
@@ -169,9 +241,29 @@ public class AuthService {
 
     public AuthResponse login(LoginRequest request) {
         loginRateLimiter.checkAndRecord(request.identifier());
-        authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.identifier(), request.password())
-        );
+        try {
+            authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(request.identifier(), request.password())
+            );
+        } catch (DisabledException exception) {
+            Optional<Artisan> pendingArtisan = artisanRepository.findByPhone(request.identifier())
+                    .or(() -> artisanRepository.findByEmail(request.identifier()))
+                    .filter(artisan -> artisan.isEmailVerified() && artisan.getStatus() != UserStatus.INACTIVE);
+            if (pendingArtisan.isPresent()) {
+                VerificationStatus status = pendingArtisan.get().getVerified();
+                if (status == VerificationStatus.PENDING) {
+                    throw new ResponseStatusException(
+                            HttpStatus.FORBIDDEN,
+                            "Votre compte artisan est en attente de validation par un administrateur.");
+                }
+                if (status == VerificationStatus.REJECTED) {
+                    throw new ResponseStatusException(
+                            HttpStatus.FORBIDDEN,
+                            "Votre compte artisan a été refusé par un administrateur.");
+                }
+            }
+            throw exception;
+        }
 
         UserDetails userDetails = userDetailsService.loadUserByUsername(request.identifier());
         String token = jwtService.generateAccessToken(userDetails);
@@ -231,12 +323,49 @@ public class AuthService {
     }
 
     private void sendExistingAccountNoticeWithoutEnumeration(User account) {
+        if (account.getEmail() == null || account.getEmail().isBlank()) {
+            return;
+        }
         try {
             emailOtpService.sendExistingAccountAttemptNotice(account);
         } catch (MailException exception) {
             LOGGER.error("Existing account notice email delivery failed ({})",
                     exception.getClass().getSimpleName());
         }
+    }
+
+    private String normalizeBlank(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private Optional<Customer> findExistingCustomer(String email, String phone) {
+        if (email != null) {
+            Optional<Customer> byEmail = customerRepository.findByEmail(email);
+            if (byEmail.isPresent()) {
+                return byEmail;
+            }
+        }
+        if (phone != null) {
+            return customerRepository.findByPhone(phone);
+        }
+        return Optional.empty();
+    }
+
+    private Optional<Artisan> findExistingArtisan(String email, String phone) {
+        if (email != null) {
+            Optional<Artisan> byEmail = artisanRepository.findByEmail(email);
+            if (byEmail.isPresent()) {
+                return byEmail;
+            }
+        }
+        if (phone != null) {
+            return artisanRepository.findByPhone(phone);
+        }
+        return Optional.empty();
     }
 
 }

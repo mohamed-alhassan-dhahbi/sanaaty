@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Card, Screen, SectionTitle } from '@/components/layout/Screen';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
+import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useSession } from '@/providers/SessionProvider';
 
@@ -75,11 +76,14 @@ export default function HomeScreen() {
       <View style={styles.hero}>
         <View style={styles.glowViolet} />
         <View style={styles.glowCyan} />
-        <View style={styles.brandRow}>
-          <View style={styles.brandDot} />
-          <AppText variant="label" tone="white" style={styles.brandText}>
-            SANA3TY
-          </AppText>
+        <View style={[styles.brandRow, { justifyContent: 'space-between' }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+            <View style={styles.brandDot} />
+            <AppText variant="label" tone="white" style={styles.brandText}>
+              Sana3ty
+            </AppText>
+          </View>
+          <ThemeToggleButton onHero />
         </View>
         <AppText variant="hero">L’artisanat et le commerce de proximité, réunis.</AppText>
         <AppText variant="body" style={styles.heroText}>

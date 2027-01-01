@@ -46,7 +46,7 @@ public class ServiceRequestService {
     public ServiceRequestResponse create(
             Authentication authentication,
             CreateServiceRequestRequest request) {
-        Customer customer = customerRepository.findByPhone(authentication.getName())
+        Customer customer = customerRepository.findByIdentifier(authentication.getName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
         Artisan artisan = artisanRepository.findByIdAndStatus(request.artisanId(), UserStatus.ACTIVE)
                 .orElseThrow(() -> notFound("Active artisan not found."));
@@ -73,7 +73,7 @@ public class ServiceRequestService {
             int page,
             int size) {
         PageRequest pageRequest = pageable(page, size);
-        Customer customer = customerRepository.findByPhone(authentication.getName())
+        Customer customer = customerRepository.findByIdentifier(authentication.getName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
         Page<ServiceRequestResponse> results = serviceRequestRepository
                 .findAllByCustomer_Id(
@@ -138,7 +138,7 @@ public class ServiceRequestService {
 
     @Transactional
     public ServiceRequestResponse cancelAsCustomer(Authentication authentication, UUID requestId) {
-        Customer customer = customerRepository.findByPhone(authentication.getName())
+        Customer customer = customerRepository.findByIdentifier(authentication.getName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
         ServiceRequest request = serviceRequestRepository
                 .findByIdAndCustomer_Id(requestId, customer.getId())
@@ -170,7 +170,7 @@ public class ServiceRequestService {
     }
 
     private Artisan findAuthenticatedArtisan(Authentication authentication) {
-        return artisanRepository.findByPhone(authentication.getName())
+        return artisanRepository.findByIdentifier(authentication.getName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
 

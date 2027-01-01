@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { Sana3tyLogo } from "@/components/brand/Sana3tyLogo";
+import { FooterContactForm } from "@/components/layout/FooterContactForm";
 
 export function Footer() {
+  const currentYear = new Date().getFullYear();
+
   return (
     <footer className="mt-auto bg-brand-primary text-brand-white">
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
@@ -53,11 +56,6 @@ export function Footer() {
                   Espace personnel
                 </Link>
               </li>
-              <li>
-                <Link href="/design-system" className="hover:text-brand-cyan">
-                  Charte graphique
-                </Link>
-              </li>
             </ul>
           </div>
 
@@ -70,13 +68,11 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-8 border-t border-white/15 pt-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-8 border-t border-white/15 pt-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <p className="text-caption text-white/75">
-            © 2026 Sana3ty. Tous droits réservés.
+            © {currentYear} Sana3ty. Tous droits réservés.
           </p>
-          <p className="text-caption text-white/75">
-            Marketplace sans paiement en ligne ni commission en V1.
-          </p>
+          <FooterContactForm />
         </div>
       </div>
     </footer>

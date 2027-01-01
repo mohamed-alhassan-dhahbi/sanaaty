@@ -1,0 +1,5 @@
+ALTER TABLE customers
+    ALTER COLUMN phone DROP NOT NULL;
+
+ALTER TABLE artisans
+    ALTER COLUMN phone DROP NOT NULL;

@@ -49,7 +49,9 @@ function backendErrorMessage(
     typeof data?.message === "string" ? data.message : null;
   if (status === 400) {
     if (
-      (action === "email/verify" || action === "password/reset") &&
+      (action === "email/verify" ||
+        action === "password/reset" ||
+        action === "register/artisan") &&
       backendMessage
     ) {
       return backendMessage;
@@ -62,7 +64,7 @@ function backendErrorMessage(
       : "Authentification requise.";
   }
   if (status === 403) {
-    return "Accès refusé.";
+    return backendMessage ?? "Accès refusé.";
   }
   if (status === 409) {
     return "Un compte existe déjà avec ces informations.";

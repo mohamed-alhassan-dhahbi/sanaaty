@@ -6,6 +6,7 @@ import java.util.UUID;
 
 import com.sanaaty.sanaaty_back_end.shops.repository.ShopRepository;
 import com.sanaaty.sanaaty_back_end.users.enums.UserStatus;
+import com.sanaaty.sanaaty_back_end.users.enums.VerificationStatus;
 import com.sanaaty.sanaaty_back_end.users.repository.AdminRepository;
 import com.sanaaty.sanaaty_back_end.users.repository.ArtisanRepository;
 import com.sanaaty.sanaaty_back_end.users.repository.CustomerRepository;
@@ -46,10 +47,11 @@ public class CustomUserDetailsService implements UserDetailsService {
         customerRepository.findByPhone(identifier)
                 .ifPresent(customer ->
                         matches.add(createUserDetails(
-                                customer.getPhone(),
+                                principalOf(customer.getPhone(), customer.getEmail()),
                                 customer.getPasswordHash(),
                                 customer.getStatus(),
                                 customer.isEmailVerified(),
+                                true,
                                 "CUSTOMER",
                                 hasShop(customer.getId())
                         ))
@@ -58,10 +60,11 @@ public class CustomUserDetailsService implements UserDetailsService {
         artisanRepository.findByPhone(identifier)
                 .ifPresent(artisan ->
                         matches.add(createUserDetails(
-                                artisan.getPhone(),
+                                principalOf(artisan.getPhone(), artisan.getEmail()),
                                 artisan.getPasswordHash(),
                                 artisan.getStatus(),
                                 artisan.isEmailVerified(),
+                                artisan.getVerified() == VerificationStatus.APPROVED,
                                 "ARTISAN",
                                 hasArtisanShop(artisan.getId())
                         ))
@@ -70,10 +73,11 @@ public class CustomUserDetailsService implements UserDetailsService {
         adminRepository.findByPhone(identifier)
                 .ifPresent(admin ->
                         matches.add(createUserDetails(
-                                admin.getPhone(),
+                                principalOf(admin.getPhone(), admin.getEmail()),
                                 admin.getPasswordHash(),
                                 admin.getStatus(),
                                 admin.isEmailVerified(),
+                                true,
                                 "ADMIN",
                                 false
                         ))
@@ -84,10 +88,11 @@ public class CustomUserDetailsService implements UserDetailsService {
             customerRepository.findByEmail(identifier)
                     .ifPresent(customer ->
                             matches.add(createUserDetails(
-                                    customer.getPhone(),
+                                    principalOf(customer.getPhone(), customer.getEmail()),
                                     customer.getPasswordHash(),
                                     customer.getStatus(),
                                     customer.isEmailVerified(),
+                                    true,
                                     "CUSTOMER",
                                     hasShop(customer.getId())
                             ))
@@ -95,10 +100,11 @@ public class CustomUserDetailsService implements UserDetailsService {
             artisanRepository.findByEmail(identifier)
                     .ifPresent(artisan ->
                             matches.add(createUserDetails(
-                                    artisan.getPhone(),
+                                    principalOf(artisan.getPhone(), artisan.getEmail()),
                                     artisan.getPasswordHash(),
                                     artisan.getStatus(),
                                     artisan.isEmailVerified(),
+                                    artisan.getVerified() == VerificationStatus.APPROVED,
                                     "ARTISAN",
                                     hasArtisanShop(artisan.getId())
                             ))
@@ -106,10 +112,11 @@ public class CustomUserDetailsService implements UserDetailsService {
             adminRepository.findByEmail(identifier)
                     .ifPresent(admin ->
                             matches.add(createUserDetails(
-                                    admin.getPhone(),
+                                    principalOf(admin.getPhone(), admin.getEmail()),
                                     admin.getPasswordHash(),
                                     admin.getStatus(),
                                     admin.isEmailVerified(),
+                                    true,
                                     "ADMIN",
                                     false
                             ))
@@ -134,6 +141,7 @@ public class CustomUserDetailsService implements UserDetailsService {
             String passwordHash,
             UserStatus status,
             boolean emailVerified,
+            boolean adminApproved,
             String role,
             boolean seller) {
 
@@ -141,7 +149,7 @@ public class CustomUserDetailsService implements UserDetailsService {
         return User.withUsername(phone)
                 .password(passwordHash)
                 .roles(roles)
-                .disabled(status == UserStatus.INACTIVE || !emailVerified)
+                .disabled(status == UserStatus.INACTIVE || !emailVerified || !adminApproved)
                 .accountLocked(
                         status == UserStatus.SUSPENDED
                         || status == UserStatus.BLOCKED
@@ -155,5 +163,9 @@ public class CustomUserDetailsService implements UserDetailsService {
 
     private boolean hasArtisanShop(UUID artisanId) {
         return shopRepository.existsByOwnerArtisan_Id(artisanId);
+    }
+
+    private String principalOf(String phone, String email) {
+        return (phone != null && !phone.isBlank()) ? phone : email;
     }
 }

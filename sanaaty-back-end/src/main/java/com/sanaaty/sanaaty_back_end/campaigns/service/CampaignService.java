@@ -269,7 +269,7 @@ public class CampaignService {
         boolean customerRole = hasAuthority(authentication, "ROLE_CUSTOMER");
 
         if (artisanRole) {
-            Artisan artisan = artisanRepository.findByPhone(authentication.getName())
+            Artisan artisan = artisanRepository.findByIdentifier(authentication.getName())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
             if (artisan.getStatus() != UserStatus.ACTIVE) {
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
@@ -278,7 +278,7 @@ public class CampaignService {
                     .orElseThrow(() -> notFound("Create a shop profile before creating campaigns."));
         }
         if (customerRole) {
-            Customer customer = customerRepository.findByPhone(authentication.getName())
+            Customer customer = customerRepository.findByIdentifier(authentication.getName())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
             if (customer.getStatus() != UserStatus.ACTIVE) {
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);

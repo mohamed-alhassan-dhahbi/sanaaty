@@ -17,4 +17,8 @@ public interface AdminRepository extends JpaRepository<Admin, UUID> {
 
     boolean existsByEmail(String email);
 
+    default Optional<Admin> findByIdentifier(String identifier) {
+        return findByPhone(identifier).or(() -> findByEmail(identifier));
+    }
+
 }

@@ -11,7 +11,9 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/AppText';
+import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
 import { colors, CONTENT_MAX_WIDTH, spacing } from '@/constants/theme';
+import { useAppTheme } from '@/providers/ThemeProvider';
 
 export function Screen({
   children,
@@ -23,8 +25,12 @@ export function Screen({
   keyboardShouldPersistTaps?: 'always' | 'never' | 'handled';
 }) {
   const insets = useSafeAreaInsets();
+  const { colors: themeColors } = useAppTheme();
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+    <SafeAreaView
+      style={[styles.safe, { backgroundColor: themeColors.background }]}
+      edges={['top', 'left', 'right']}
+    >
       <ScrollView
         style={styles.scroll}
         keyboardShouldPersistTaps={keyboardShouldPersistTaps}
@@ -88,7 +94,10 @@ export function PageHeader({
             </AppText>
           ) : null}
         </View>
-        {right ? <View>{right}</View> : null}
+        <View style={styles.headerActions}>
+          {right ? <View>{right}</View> : null}
+          <ThemeToggleButton />
+        </View>
       </View>
     </View>
   );
@@ -120,7 +129,21 @@ export function Card({
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
-  return <View style={[styles.card, style]}>{children}</View>;
+  const { colors: themeColors } = useAppTheme();
+  return (
+    <View
+      style={[
+        styles.card,
+        {
+          backgroundColor: themeColors.surface,
+          borderColor: themeColors.border,
+        },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -164,6 +187,11 @@ const styles = StyleSheet.create({
   titleBlock: {
     flex: 1,
     gap: spacing.xs,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
   sectionTitle: {
     gap: spacing.xs,

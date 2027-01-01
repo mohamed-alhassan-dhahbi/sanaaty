@@ -16,6 +16,10 @@ export const metadata: Metadata = {
   title: "Sana3ty — Artisans, Services & Marketplace en Tunisie",
   description:
     "Trouvez facilement des artisans qualifiés, des services locaux, des boutiques et des produits neufs ou d'occasion partout en Tunisie.",
+  icons: {
+    icon: "/brand/sanaaty-icon.png",
+    apple: "/brand/sanaaty-icon.png",
+  },
 };
 
 export default function RootLayout({
@@ -24,7 +28,18 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="fr" className={`${poppins.variable} h-full antialiased`}>
+    <html
+      lang="fr"
+      className={`${poppins.variable} h-full antialiased`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{if(localStorage.getItem('sanaaty-theme')==='dark'){document.documentElement.classList.add('dark');document.documentElement.dataset.theme='dark';}}catch(e){}})();`,
+          }}
+        />
+      </head>
       <body className="min-h-full flex flex-col bg-brand-white text-brand-black">
         <Navbar />
         <main className="flex-1">{children}</main>

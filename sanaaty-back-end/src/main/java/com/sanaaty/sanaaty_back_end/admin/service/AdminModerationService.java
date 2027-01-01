@@ -226,7 +226,7 @@ public class AdminModerationService {
         if (authentication == null || !authentication.isAuthenticated()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         }
-        Admin admin = adminRepository.findByPhone(authentication.getName())
+        Admin admin = adminRepository.findByIdentifier(authentication.getName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
         if (admin.getStatus() != UserStatus.ACTIVE) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);

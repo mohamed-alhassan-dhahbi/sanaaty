@@ -92,7 +92,8 @@ public class SecurityConfig {
                     "/api/auth/email/verify",
                     "/api/auth/email/resend",
                     "/api/auth/password/forgot",
-                    "/api/auth/password/reset").permitAll()
+                    "/api/auth/password/reset",
+                    "/api/contact").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/artisans", "/api/artisans/*").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/trades", "/api/trades/*/specialties").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/shops", "/api/shops/*").permitAll()

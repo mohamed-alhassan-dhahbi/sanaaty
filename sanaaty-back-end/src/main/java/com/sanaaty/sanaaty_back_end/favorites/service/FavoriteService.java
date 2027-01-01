@@ -128,7 +128,7 @@ public class FavoriteService {
                 .anyMatch("ROLE_CUSTOMER"::equals);
 
         if (artisanRole) {
-            Artisan artisan = artisanRepository.findByPhone(authentication.getName())
+            Artisan artisan = artisanRepository.findByIdentifier(authentication.getName())
                     .orElseThrow(() -> unauthorized());
             if (artisan.getStatus() != UserStatus.ACTIVE) {
                 throw unauthorized();
@@ -136,7 +136,7 @@ public class FavoriteService {
             return new FavoriteOwner(null, artisan);
         }
         if (customerRole) {
-            Customer customer = customerRepository.findByPhone(authentication.getName())
+            Customer customer = customerRepository.findByIdentifier(authentication.getName())
                     .orElseThrow(() -> unauthorized());
             if (customer.getStatus() != UserStatus.ACTIVE) {
                 throw unauthorized();

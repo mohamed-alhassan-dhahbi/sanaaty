@@ -1,5 +1,7 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useState, type ComponentRef, type RefObject } from 'react';
 import {
+  Pressable,
   StyleSheet,
   TextInput,
   View,
@@ -32,42 +34,68 @@ export function TextField({
   containerStyle,
   multiline,
   editable = true,
+  secureTextEntry,
   onFocus,
   onBlur,
   ...rest
 }: TextFieldProps) {
   const [focused, setFocused] = useState(false);
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const isPassword = Boolean(secureTextEntry);
 
   return (
     <View style={[styles.container, containerStyle]}>
       <AppText variant="label" tone="default">
         {label}
       </AppText>
-      <TextInput
-        {...rest}
-        ref={inputRef}
-        value={value}
-        onChangeText={onChangeText}
-        multiline={multiline}
-        editable={editable}
-        placeholderTextColor={colors.textMuted}
-        accessibilityLabel={rest.accessibilityLabel ?? label}
-        onFocus={(event) => {
-          setFocused(true);
-          onFocus?.(event);
-        }}
-        onBlur={(event) => {
-          setFocused(false);
-          onBlur?.(event);
-        }}
-        style={[
-          styles.input,
-          multiline && styles.multiline,
-          focused && styles.focused,
-          error ? styles.errorBorder : null,
-          !editable && styles.disabled,
-        ]}
-      />
+      <View style={styles.inputWrapper}>
+        <TextInput
+          {...rest}
+          ref={inputRef}
+          value={value}
+          onChangeText={onChangeText}
+          multiline={multiline}
+          editable={editable}
+          secureTextEntry={isPassword ? !passwordVisible : false}
+          placeholderTextColor={colors.textMuted}
+          accessibilityLabel={rest.accessibilityLabel ?? label}
+          onFocus={(event) => {
+            setFocused(true);
+            onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            setFocused(false);
+            onBlur?.(event);
+          }}
+          style={[
+            styles.input,
+            isPassword && styles.passwordInput,
+            multiline && styles.multiline,
+            focused && styles.focused,
+            error ? styles.errorBorder : null,
+            !editable && styles.disabled,
+          ]}
+        />
+        {isPassword ? (
+          <Pressable
+            onPress={() => setPasswordVisible((current) => !current)}
+            accessibilityRole="button"
+            accessibilityLabel={
+              passwordVisible
+                ? 'Masquer le mot de passe'
+                : 'Afficher le mot de passe'
+            }
+            hitSlop={8}
+            style={styles.eyeButton}
+          >
+            <Ionicons
+              name={passwordVisible ? 'eye-off-outline' : 'eye-outline'}
+              size={20}
+              color={colors.textMuted}
+            />
+          </Pressable>
+        ) : null}
+      </View>
       {error ? (
         <AppText variant="caption" tone="danger" accessibilityLiveRegion="polite">
           {error}
@@ -83,6 +111,10 @@ const styles = StyleSheet.create({
   container: {
     gap: spacing.xs + 2,
   },
+  inputWrapper: {
+    position: 'relative',
+    justifyContent: 'center',
+  },
   input: {
     minHeight: 46,
     borderWidth: 1,
@@ -95,6 +127,17 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 21,
     color: colors.text,
+  },
+  passwordInput: {
+    paddingRight: 44,
+  },
+  eyeButton: {
+    position: 'absolute',
+    right: spacing.sm,
+    height: 36,
+    width: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   multiline: {
     minHeight: 96,

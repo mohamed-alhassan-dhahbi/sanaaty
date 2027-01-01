@@ -69,6 +69,17 @@ public class ArtisanProfileService {
             Authentication authentication,
             ArtisanProfileRequest request) {
         Artisan artisan = findCurrentArtisan(authentication);
+        applyProfileDetails(artisan, request);
+
+        try {
+            return ArtisanProfileResponse.from(artisanRepository.saveAndFlush(artisan));
+        } catch (DataIntegrityViolationException exception) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "The profile conflicts with an existing catalog entry.", exception);
+        }
+    }
+
+    public void applyProfileDetails(Artisan artisan, ArtisanProfileRequest request) {
         Trade trade = tradeRepository.findByIdAndActiveTrue(request.tradeId())
                 .orElseThrow(() -> notFound("Active trade not found."));
 
@@ -93,13 +104,6 @@ public class ArtisanProfileService {
         replaceServices(artisan, request.services());
         replaceServiceAreas(artisan, request.serviceAreas());
         replaceOpeningHours(artisan, request.openingHours());
-
-        try {
-            return ArtisanProfileResponse.from(artisanRepository.saveAndFlush(artisan));
-        } catch (DataIntegrityViolationException exception) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "The profile conflicts with an existing catalog entry.", exception);
-        }
     }
 
     @Transactional
@@ -201,7 +205,7 @@ public class ArtisanProfileService {
     }
 
     private Artisan findCurrentArtisan(Authentication authentication) {
-        return artisanRepository.findByPhone(authentication.getName())
+        return artisanRepository.findByIdentifier(authentication.getName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
 

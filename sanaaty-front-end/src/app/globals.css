@@ -77,3 +77,66 @@ body {
   line-height: 1.4;
   font-weight: 300;
 }
+
+/* Mode sombre Sana3ty */
+html.dark {
+  color-scheme: dark;
+  --background: #0b0e1a;
+  --foreground: #f4f6fb;
+}
+
+html.dark body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+html.dark header,
+html.dark nav#mobile-nav,
+html.dark .bg-brand-white,
+html.dark .bg-white {
+  background-color: #12172a !important;
+  color: #f4f6fb;
+}
+
+html.dark .bg-neutral-50,
+html.dark .bg-neutral-50\/50 {
+  background-color: #161c33 !important;
+}
+
+html.dark .bg-neutral-100 {
+  background-color: #1d2440 !important;
+}
+
+html.dark .text-brand-black,
+html.dark .text-neutral-900,
+html.dark .text-neutral-800 {
+  color: #f4f6fb !important;
+}
+
+html.dark .text-neutral-700,
+html.dark .text-neutral-600,
+html.dark .text-neutral-500 {
+  color: #b4bdd4 !important;
+}
+
+html.dark .text-brand-primary {
+  color: #66bfd4 !important;
+}
+
+html.dark .border-neutral-200,
+html.dark .border-neutral-300 {
+  border-color: #293254 !important;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #0e1324 !important;
+  color: #f4f6fb !important;
+  border-color: #323d66 !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #8b95b3 !important;
+}

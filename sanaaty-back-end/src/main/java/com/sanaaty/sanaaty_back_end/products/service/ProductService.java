@@ -301,7 +301,7 @@ public class ProductService {
                 .anyMatch(authority -> authority.getAuthority().equals("ROLE_CUSTOMER"));
 
         if (artisan) {
-            Artisan account = artisanRepository.findByPhone(authentication.getName())
+            Artisan account = artisanRepository.findByIdentifier(authentication.getName())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
             if (account.getStatus() != UserStatus.ACTIVE) {
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
@@ -309,7 +309,7 @@ public class ProductService {
             return new SellerIdentity(null, account);
         }
         if (customer) {
-            Customer account = customerRepository.findByPhone(authentication.getName())
+            Customer account = customerRepository.findByIdentifier(authentication.getName())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
             if (account.getStatus() != UserStatus.ACTIVE) {
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);

@@ -22,11 +22,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.sanaaty.sanaaty_back_end.auth.dto.request.ArtisanRegistrationRequest;
 import com.sanaaty.sanaaty_back_end.auth.dto.request.CustomerRegistrationRequest;
 import com.sanaaty.sanaaty_back_end.auth.dto.request.LoginRequest;
 import com.sanaaty.sanaaty_back_end.auth.dto.request.ResetPasswordRequest;
@@ -34,7 +36,12 @@ import com.sanaaty.sanaaty_back_end.auth.dto.request.VerifyEmailRequest;
 import com.sanaaty.sanaaty_back_end.auth.enums.AccountType;
 import com.sanaaty.sanaaty_back_end.auth.enums.EmailOtpPurpose;
 import com.sanaaty.sanaaty_back_end.auth.security.JwtService;
+import com.sanaaty.sanaaty_back_end.users.entity.Artisan;
 import com.sanaaty.sanaaty_back_end.users.entity.Customer;
+import com.sanaaty.sanaaty_back_end.users.enums.UserStatus;
+import com.sanaaty.sanaaty_back_end.users.enums.VerificationStatus;
+import com.sanaaty.sanaaty_back_end.users.profile.dto.request.ArtisanProfileRequest;
+import com.sanaaty.sanaaty_back_end.users.profile.service.ArtisanProfileService;
 import com.sanaaty.sanaaty_back_end.users.repository.AdminRepository;
 import com.sanaaty.sanaaty_back_end.users.repository.ArtisanRepository;
 import com.sanaaty.sanaaty_back_end.users.repository.CustomerRepository;
@@ -42,31 +49,36 @@ import com.sanaaty.sanaaty_back_end.users.repository.CustomerRepository;
 class AuthServiceEmailFlowTest {
 
     private CustomerRepository customerRepository;
+    private ArtisanRepository artisanRepository;
     private PasswordEncoder passwordEncoder;
     private JwtService jwtService;
     private EmailOtpService emailOtpService;
     private AuthenticationManager authenticationManager;
     private UserDetailsService userDetailsService;
+    private ArtisanProfileService artisanProfileService;
     private AuthService authService;
 
     @BeforeEach
     void setUp() {
         customerRepository = mock(CustomerRepository.class);
+        artisanRepository = mock(ArtisanRepository.class);
         passwordEncoder = mock(PasswordEncoder.class);
         jwtService = mock(JwtService.class);
         emailOtpService = mock(EmailOtpService.class);
         authenticationManager = mock(AuthenticationManager.class);
         userDetailsService = mock(UserDetailsService.class);
+        artisanProfileService = mock(ArtisanProfileService.class);
         authService = new AuthService(
                 customerRepository,
-                mock(ArtisanRepository.class),
+                artisanRepository,
                 mock(AdminRepository.class),
                 passwordEncoder,
                 jwtService,
                 authenticationManager,
                 userDetailsService,
                 emailOtpService,
-                new LoginRateLimiter(5, Duration.ofSeconds(60), Clock.systemUTC()));
+                new LoginRateLimiter(5, Duration.ofSeconds(60), Clock.systemUTC()),
+                artisanProfileService);
     }
 
     @Test
@@ -112,6 +124,46 @@ class AuthServiceEmailFlowTest {
 
         verify(authenticationManager).authenticate(any(Authentication.class));
         verifyNoInteractions(userDetailsService, jwtService);
+    }
+
+    @Test
+    void pendingArtisanLoginReturnsForbiddenWithAdminVerificationMessage() {
+        Artisan artisan = new Artisan();
+        artisan.setEmail("artisan@example.test");
+        artisan.setPhone("+21622334455");
+        artisan.setEmailVerified(true);
+        artisan.setStatus(UserStatus.ACTIVE);
+        artisan.setVerified(VerificationStatus.PENDING);
+
+        when(authenticationManager.authenticate(any(Authentication.class)))
+                .thenThrow(new DisabledException("User is disabled"));
+        when(artisanRepository.findByEmail("artisan@example.test")).thenReturn(Optional.of(artisan));
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> authService.login(new LoginRequest("artisan@example.test", "password123")));
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+        assertTrue(exception.getReason().contains("administrateur"));
+    }
+
+    @Test
+    void artisanRegistrationAppliesTradeProfileDetailsInSameCall() {
+        UUID tradeId = UUID.randomUUID();
+        when(passwordEncoder.encode("password123")).thenReturn("encoded-pass");
+        when(artisanRepository.save(any(Artisan.class))).thenAnswer(inv -> {
+            Artisan saved = inv.getArgument(0);
+            saved.setId(UUID.randomUUID());
+            return saved;
+        });
+
+        authService.registerArtisan(new ArtisanRegistrationRequest(
+                "Ali", "Ben Salah", "ali@example.test", "+21622334455",
+                "password123", "Plombier qualifié", 5,
+                tradeId, java.util.List.of(), java.util.List.of(),
+                java.util.List.of(), java.util.List.of(), null, null));
+
+        verify(artisanProfileService).applyProfileDetails(any(Artisan.class), any(ArtisanProfileRequest.class));
+        verify(artisanRepository).save(any(Artisan.class));
     }
 
     @Test

@@ -79,7 +79,7 @@ public class ContactService {
         boolean customerRole = hasAuthority(authentication, "ROLE_CUSTOMER");
 
         if (artisanRole) {
-            Artisan caller = artisanRepository.findByPhone(authentication.getName())
+            Artisan caller = artisanRepository.findByIdentifier(authentication.getName())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
             if (caller.getStatus() != UserStatus.ACTIVE) {
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
@@ -87,7 +87,7 @@ public class ContactService {
             return;
         }
         if (customerRole) {
-            Customer caller = customerRepository.findByPhone(authentication.getName())
+            Customer caller = customerRepository.findByIdentifier(authentication.getName())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
             if (caller.getStatus() != UserStatus.ACTIVE) {
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);

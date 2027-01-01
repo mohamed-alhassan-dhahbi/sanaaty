@@ -22,6 +22,10 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
 
     boolean existsByEmail(String email);
 
+    default Optional<Customer> findByIdentifier(String identifier) {
+        return findByPhone(identifier).or(() -> findByEmail(identifier));
+    }
+
     long countByStatus(UserStatus status);
 
     @Query("""

@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Card, PageHeader, Screen } from '@/components/layout/Screen';
 import { AppText } from '@/components/ui/AppText';
@@ -8,10 +8,13 @@ import { Chip, LoadingState, NoticeBox } from '@/components/ui/States';
 import { TextField } from '@/components/ui/TextField';
 import { colors, radius, spacing } from '@/constants/theme';
 import { ApiError, apiRequest } from '@/lib/api';
-import { ROLE_LABELS } from '@/lib/labels';
+import { DAY_LABELS, ROLE_LABELS } from '@/lib/labels';
 import type {
   AccountType,
   AuthOperationResponse,
+  DayOfWeek,
+  Specialty,
+  Trade,
   UserRole,
 } from '@/lib/types';
 import { sanitizeNextPath } from '@/lib/validation';
@@ -30,12 +33,45 @@ interface Notice {
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const REGISTER_PHONE_PATTERN = /^(\+216)?[0-9]{8}$/;
 const CODE_PATTERN = /^\d{8}$/;
+const TIME_PATTERN = /^\d{2}:\d{2}$/;
+const DAYS_OF_WEEK: DayOfWeek[] = [
+  'MONDAY',
+  'TUESDAY',
+  'WEDNESDAY',
+  'THURSDAY',
+  'FRIDAY',
+  'SATURDAY',
+  'SUNDAY',
+];
+
+interface ServiceRow {
+  name: string;
+  description: string;
+}
+
+interface AreaRow {
+  city: string;
+  area: string;
+}
+
+interface DaySchedule {
+  enabled: boolean;
+  opensAt: string;
+  closesAt: string;
+}
+
+function createInitialSchedules(): Record<DayOfWeek, DaySchedule> {
+  const schedules = {} as Record<DayOfWeek, DaySchedule>;
+  for (const day of DAYS_OF_WEEK) {
+    schedules[day] = { enabled: false, opensAt: '08:00', closesAt: '17:00' };
+  }
+  return schedules;
+}
 
 const MODE_OPTIONS: { value: Mode; label: string }[] = [
   { value: 'login', label: 'Connexion' },
   { value: 'register', label: 'Inscription' },
   { value: 'verify', label: 'Vérifier e-mail' },
-  { value: 'forgot', label: 'Mot de passe oublié' },
 ];
 
 function AccountTypeSelector({
@@ -111,6 +147,17 @@ export default function ConnexionScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [artisanDescription, setArtisanDescription] = useState('');
   const [artisanExperience, setArtisanExperience] = useState('');
+  const [trades, setTrades] = useState<Trade[]>([]);
+  const [tradesLoading, setTradesLoading] = useState(false);
+  const [tradeId, setTradeId] = useState('');
+  const [specialtyOptions, setSpecialtyOptions] = useState<Specialty[]>([]);
+  const [specialtiesLoading, setSpecialtiesLoading] = useState(false);
+  const [selectedSpecialtyIds, setSelectedSpecialtyIds] = useState<string[]>([]);
+  const [services, setServices] = useState<ServiceRow[]>([]);
+  const [serviceAreas, setServiceAreas] = useState<AreaRow[]>([]);
+  const [schedules, setSchedules] = useState<Record<DayOfWeek, DaySchedule>>(
+    () => createInitialSchedules(),
+  );
   const [pendingCredentials, setPendingCredentials] = useState<{
     accountType: AccountType;
     email: string;
@@ -129,6 +176,84 @@ export default function ConnexionScreen() {
   const [forgotStep, setForgotStep] = useState<ForgotStep>('request');
 
   const [loggingOut, setLoggingOut] = useState(false);
+
+  useEffect(() => {
+    if (mode !== 'register' || accountType !== 'ARTISAN' || trades.length > 0) {
+      return;
+    }
+    let active = true;
+    setTradesLoading(true);
+    apiRequest<Trade[]>('/api/trades')
+      .then((list) => {
+        if (active) {
+          setTrades(list.filter((item) => item.active));
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setTrades([]);
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setTradesLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [mode, accountType, trades.length]);
+
+  useEffect(() => {
+    if (!tradeId) {
+      setSpecialtyOptions([]);
+      setSelectedSpecialtyIds([]);
+      return;
+    }
+    let active = true;
+    setSpecialtiesLoading(true);
+    setSelectedSpecialtyIds([]);
+    apiRequest<Specialty[]>(`/api/trades/${tradeId}/specialties`)
+      .then((list) => {
+        if (active) {
+          setSpecialtyOptions(list.filter((item) => item.active));
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setSpecialtyOptions([]);
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setSpecialtiesLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [tradeId]);
+
+  function toggleSpecialty(id: string) {
+    setSelectedSpecialtyIds((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+    );
+  }
+
+  function updateService(index: number, patch: Partial<ServiceRow>) {
+    setServices((rows) => rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  }
+
+  function updateArea(index: number, patch: Partial<AreaRow>) {
+    setServiceAreas((rows) => rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  }
+
+  function updateSchedule(day: DayOfWeek, patch: Partial<DaySchedule>) {
+    setSchedules((current) => ({
+      ...current,
+      [day]: { ...current[day], ...patch },
+    }));
+  }
 
   function clearFieldError(key: string) {
     setErrors((previous) => {
@@ -230,9 +355,18 @@ export default function ConnexionScreen() {
     if (lastName.trim().length < 2 || lastName.trim().length > 100) {
       nextErrors.lastName = 'Le nom doit contenir entre 2 et 100 caractères.';
     }
-    validateEmail(registerEmail, 'registerEmail', nextErrors);
-    if (!REGISTER_PHONE_PATTERN.test(registerPhone.trim())) {
-      nextErrors.registerPhone = 'Saisissez un numéro tunisien valide (8 chiffres, ex. 12345678 ou +21612345678).';
+    const trimmedEmail = registerEmail.trim();
+    const trimmedPhone = registerPhone.trim();
+    if (!trimmedEmail && !trimmedPhone) {
+      nextErrors.registerEmail = 'Renseignez au moins une adresse e-mail ou un téléphone.';
+      nextErrors.registerPhone = 'Renseignez au moins une adresse e-mail ou un téléphone.';
+    } else {
+      if (trimmedEmail) {
+        validateEmail(trimmedEmail, 'registerEmail', nextErrors);
+      }
+      if (trimmedPhone && !REGISTER_PHONE_PATTERN.test(trimmedPhone)) {
+        nextErrors.registerPhone = 'Saisissez un numéro tunisien valide (8 chiffres, ex. 12345678 ou +21612345678).';
+      }
     }
     if (registerPassword.length < 8 || registerPassword.length > 100) {
       nextErrors.registerPassword = 'Le mot de passe doit contenir entre 8 et 100 caractères.';
@@ -241,6 +375,9 @@ export default function ConnexionScreen() {
       nextErrors.confirmPassword = 'Les mots de passe ne correspondent pas.';
     }
     if (accountType === 'ARTISAN') {
+      if (!tradeId) {
+        nextErrors.tradeId = 'Sélectionnez votre métier.';
+      }
       if (artisanDescription.trim().length > 150) {
         nextErrors.artisanDescription = 'La description ne doit pas dépasser 150 caractères.';
       }
@@ -258,13 +395,84 @@ export default function ConnexionScreen() {
       return;
     }
 
+    const cleanedServices: { name: string; description: string | null }[] = [];
+    const cleanedAreas: { city: string; area: string }[] = [];
+    const openingHours: { dayOfWeek: DayOfWeek; opensAt: string; closesAt: string }[] = [];
+
+    if (accountType === 'ARTISAN') {
+      const serviceNames = new Set<string>();
+      for (const row of services) {
+        const name = row.name.trim();
+        const description = row.description.trim();
+        if (!name && !description) {
+          continue;
+        }
+        if (!name) {
+          setError('Chaque service renseigné doit avoir un nom.');
+          return;
+        }
+        const key = name.toLowerCase();
+        if (serviceNames.has(key)) {
+          setError('Un même service ne peut apparaître qu’une seule fois.');
+          return;
+        }
+        serviceNames.add(key);
+        cleanedServices.push({ name, description: description || null });
+      }
+
+      const areaKeys = new Set<string>();
+      for (const row of serviceAreas) {
+        const city = row.city.trim();
+        const area = row.area.trim();
+        if (!city && !area) {
+          continue;
+        }
+        if (!city || !area) {
+          setError('Renseignez la ville et la zone d’intervention ensemble.');
+          return;
+        }
+        const key = `${city.toLowerCase()}|${area.toLowerCase()}`;
+        if (areaKeys.has(key)) {
+          setError('Une même zone d’intervention ne peut apparaître qu’une seule fois.');
+          return;
+        }
+        areaKeys.add(key);
+        cleanedAreas.push({ city, area });
+      }
+
+      for (const day of DAYS_OF_WEEK) {
+        const schedule = schedules[day];
+        if (!schedule.enabled) {
+          continue;
+        }
+        if (
+          !TIME_PATTERN.test(schedule.opensAt.trim()) ||
+          !TIME_PATTERN.test(schedule.closesAt.trim())
+        ) {
+          setError(
+            `Renseignez des horaires valides (HH:MM) pour ${DAY_LABELS[day].toLowerCase()}.`,
+          );
+          return;
+        }
+        if (schedule.opensAt.trim() >= schedule.closesAt.trim()) {
+          setError('L’heure d’ouverture doit précéder l’heure de fermeture.');
+          return;
+        }
+        openingHours.push({
+          dayOfWeek: day,
+          opensAt: schedule.opensAt.trim(),
+          closesAt: schedule.closesAt.trim(),
+        });
+      }
+    }
+
     setBusy('register');
     try {
       const body: Record<string, unknown> = {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
-        email: registerEmail.trim(),
-        phone: registerPhone.trim(),
+        email: trimmedEmail || null,
+        phone: trimmedPhone || null,
         password: registerPassword,
       };
       if (accountType === 'ARTISAN') {
@@ -274,9 +482,14 @@ export default function ConnexionScreen() {
         if (artisanExperience.trim()) {
           body.experience = Number(artisanExperience.trim());
         }
+        body.tradeId = tradeId;
+        body.specialtyIds = selectedSpecialtyIds;
+        body.services = cleanedServices;
+        body.serviceAreas = cleanedAreas;
+        body.openingHours = openingHours;
       }
 
-      await apiRequest<AuthOperationResponse>(
+      const response = await apiRequest<AuthOperationResponse>(
         `/api/auth/register/${accountType === 'CUSTOMER' ? 'customer' : 'artisan'}`,
         {
           method: 'POST',
@@ -290,13 +503,29 @@ export default function ConnexionScreen() {
         },
       );
 
+      if (!trimmedEmail) {
+        setLoginIdentifier(trimmedPhone);
+        setRegisterPassword('');
+        setConfirmPassword('');
+        setMode('login');
+        setNotice({
+          kind: 'success',
+          message:
+            response.message ||
+            (accountType === 'ARTISAN'
+              ? 'Compte artisan créé avec succès. Il est en attente de validation par un administrateur.'
+              : 'Compte créé avec succès. Vous pouvez maintenant vous connecter.'),
+        });
+        return;
+      }
+
       setPendingCredentials({
         accountType,
-        email: registerEmail.trim(),
+        email: trimmedEmail,
         password: registerPassword,
       });
       setVerifyAccountType(accountType);
-      setVerifyEmail(registerEmail.trim());
+      setVerifyEmail(trimmedEmail);
       setVerifyCode('');
       setRegisterPassword('');
       setConfirmPassword('');
@@ -351,6 +580,17 @@ export default function ConnexionScreen() {
       setVerifyCode('');
       setLoginIdentifier(verifiedEmail);
       setLoginPassword('');
+
+      if (verifyAccountType === 'ARTISAN') {
+        setPendingCredentials(null);
+        setNotice({
+          kind: 'success',
+          message:
+            'Adresse e-mail vérifiée. Votre compte artisan est en attente de validation par un administrateur avant de pouvoir vous connecter.',
+        });
+        setMode('login');
+        return;
+      }
 
       const pending = pendingCredentials;
       if (
@@ -729,7 +969,7 @@ export default function ConnexionScreen() {
                 testID="register-email"
               />
               <TextField
-                label="Téléphone"
+                label="Téléphone (ou e-mail ci-dessus)"
                 value={registerPhone}
                 onChangeText={bind('registerPhone', setRegisterPhone)}
                 keyboardType="phone-pad"
@@ -768,6 +1008,62 @@ export default function ConnexionScreen() {
               />
               {accountType === 'ARTISAN' ? (
                 <>
+                  <View style={styles.fieldGroup}>
+                    <AppText variant="label" tone="default">
+                      Métier
+                    </AppText>
+                    {tradesLoading ? (
+                      <AppText variant="caption">Chargement des métiers…</AppText>
+                    ) : (
+                      <View style={styles.chips}>
+                        {trades.map((trade) => (
+                          <Chip
+                            key={trade.id}
+                            label={trade.name}
+                            selected={tradeId === trade.id}
+                            onPress={() => {
+                              setTradeId(trade.id);
+                              clearFieldError('tradeId');
+                            }}
+                            disabled={anyBusy}
+                          />
+                        ))}
+                      </View>
+                    )}
+                    {errors.tradeId ? (
+                      <AppText variant="caption" tone="danger">
+                        {errors.tradeId}
+                      </AppText>
+                    ) : null}
+                  </View>
+
+                  {tradeId ? (
+                    <View style={styles.fieldGroup}>
+                      <AppText variant="label" tone="default">
+                        Spécialités (facultatif)
+                      </AppText>
+                      {specialtiesLoading ? (
+                        <AppText variant="caption">Chargement des spécialités…</AppText>
+                      ) : specialtyOptions.length === 0 ? (
+                        <AppText variant="caption">
+                          Aucune spécialité disponible pour ce métier.
+                        </AppText>
+                      ) : (
+                        <View style={styles.chips}>
+                          {specialtyOptions.map((specialty) => (
+                            <Chip
+                              key={specialty.id}
+                              label={specialty.name}
+                              selected={selectedSpecialtyIds.includes(specialty.id)}
+                              onPress={() => toggleSpecialty(specialty.id)}
+                              disabled={anyBusy}
+                            />
+                          ))}
+                        </View>
+                      )}
+                    </View>
+                  ) : null}
+
                   <TextField
                     label="Description de votre activité (optionnel)"
                     value={artisanDescription}
@@ -790,10 +1086,133 @@ export default function ConnexionScreen() {
                     error={errors.artisanExperience}
                     testID="register-experience"
                   />
+
+                  <View style={styles.fieldGroup}>
+                    <AppText variant="label" tone="default">
+                      Services proposés (facultatif)
+                    </AppText>
+                    {services.map((service, index) => (
+                      <View key={index} style={styles.subCard}>
+                        <TextField
+                          label="Nom du service"
+                          value={service.name}
+                          onChangeText={(value) => updateService(index, { name: value })}
+                          maxLength={150}
+                          editable={!anyBusy}
+                        />
+                        <TextField
+                          label="Description (facultative)"
+                          value={service.description}
+                          onChangeText={(value) => updateService(index, { description: value })}
+                          maxLength={2000}
+                          editable={!anyBusy}
+                        />
+                        <Button
+                          label="Retirer"
+                          variant="outline"
+                          disabled={anyBusy}
+                          onPress={() =>
+                            setServices((rows) => rows.filter((_, i) => i !== index))
+                          }
+                        />
+                      </View>
+                    ))}
+                    <Button
+                      label="+ Ajouter un service"
+                      variant="outline"
+                      disabled={anyBusy}
+                      onPress={() =>
+                        setServices((rows) => [...rows, { name: '', description: '' }])
+                      }
+                    />
+                  </View>
+
+                  <View style={styles.fieldGroup}>
+                    <AppText variant="label" tone="default">
+                      Zones d’intervention (facultatif)
+                    </AppText>
+                    {serviceAreas.map((area, index) => (
+                      <View key={index} style={styles.subCard}>
+                        <TextField
+                          label="Ville"
+                          value={area.city}
+                          onChangeText={(value) => updateArea(index, { city: value })}
+                          maxLength={100}
+                          editable={!anyBusy}
+                        />
+                        <TextField
+                          label="Zone"
+                          value={area.area}
+                          onChangeText={(value) => updateArea(index, { area: value })}
+                          maxLength={150}
+                          editable={!anyBusy}
+                        />
+                        <Button
+                          label="Retirer"
+                          variant="outline"
+                          disabled={anyBusy}
+                          onPress={() =>
+                            setServiceAreas((rows) => rows.filter((_, i) => i !== index))
+                          }
+                        />
+                      </View>
+                    ))}
+                    <Button
+                      label="+ Ajouter une zone"
+                      variant="outline"
+                      disabled={anyBusy}
+                      onPress={() => setServiceAreas((rows) => [...rows, { city: '', area: '' }])}
+                    />
+                  </View>
+
+                  <View style={styles.fieldGroup}>
+                    <AppText variant="label" tone="default">
+                      Horaires d’ouverture (facultatif)
+                    </AppText>
+                    {DAYS_OF_WEEK.map((day) => {
+                      const schedule = schedules[day];
+                      return (
+                        <View key={day} style={styles.subCard}>
+                          <Chip
+                            label={DAY_LABELS[day]}
+                            selected={schedule.enabled}
+                            onPress={() => updateSchedule(day, { enabled: !schedule.enabled })}
+                            disabled={anyBusy}
+                          />
+                          {schedule.enabled ? (
+                            <View style={styles.rowPair}>
+                              <TextField
+                                label="Ouvre (HH:MM)"
+                                value={schedule.opensAt}
+                                onChangeText={(value) => updateSchedule(day, { opensAt: value })}
+                                placeholder="08:00"
+                                maxLength={5}
+                                editable={!anyBusy}
+                                containerStyle={styles.flexOne}
+                              />
+                              <TextField
+                                label="Ferme (HH:MM)"
+                                value={schedule.closesAt}
+                                onChangeText={(value) => updateSchedule(day, { closesAt: value })}
+                                placeholder="17:00"
+                                maxLength={5}
+                                editable={!anyBusy}
+                                containerStyle={styles.flexOne}
+                              />
+                            </View>
+                          ) : null}
+                        </View>
+                      );
+                    })}
+                  </View>
+
                 </>
               ) : null}
               <AppText variant="caption">
-                Un code de vérification à 8 chiffres sera envoyé à votre adresse e-mail.
+                Si vous indiquez une adresse e-mail, un code de vérification à 8 chiffres vous sera envoyé.
+                {accountType === 'ARTISAN'
+                  ? ' Votre compte artisan devra ensuite être validé par un administrateur avant votre première connexion.'
+                  : ''}
               </AppText>
               <Button
                 label={busy === 'register' ? 'Création du compte…' : 'Créer mon compte'}
@@ -1043,5 +1462,20 @@ const styles = StyleSheet.create({
   identityText: {
     flex: 1,
     gap: 2,
+  },
+  subCard: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    padding: spacing.sm,
+    gap: spacing.sm,
+    backgroundColor: colors.surfaceAlt,
+  },
+  rowPair: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  flexOne: {
+    flex: 1,
   },
 });

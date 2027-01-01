@@ -234,13 +234,13 @@ public class ShopProfileService {
                 .anyMatch(authority -> authority.getAuthority().equals("ROLE_CUSTOMER"));
 
         if (artisan) {
-            Artisan account = artisanRepository.findByPhone(authentication.getName())
+            Artisan account = artisanRepository.findByIdentifier(authentication.getName())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
             Shop shop = shopRepository.findByOwnerArtisan_Id(account.getId()).orElse(null);
             return new CurrentOwner(null, account, shop);
         }
         if (customer) {
-            Customer account = customerRepository.findByPhone(authentication.getName())
+            Customer account = customerRepository.findByIdentifier(authentication.getName())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
             Shop shop = shopRepository.findByOwnerCustomer_Id(account.getId()).orElse(null);
             return new CurrentOwner(account, null, shop);

@@ -5,29 +5,60 @@ import {
   Poppins_700Bold,
   useFonts,
 } from '@expo-google-fonts/poppins';
-import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { colors } from '@/constants/theme';
 import { ProximityProvider } from '@/providers/ProximityProvider';
 import { SessionProvider } from '@/providers/SessionProvider';
+import { ThemeModeProvider, useAppTheme } from '@/providers/ThemeProvider';
 
 void SplashScreen.preventAutoHideAsync();
 
-const appTheme = {
-  ...DefaultTheme,
-  colors: {
-    ...DefaultTheme.colors,
-    primary: colors.primary,
-    background: colors.background,
-    card: colors.surface,
-    text: colors.text,
-    border: colors.border,
-    notification: colors.violet,
-  },
-};
+function ThemedNavigator() {
+  const { isDark, colors } = useAppTheme();
+  const baseTheme = isDark ? DarkTheme : DefaultTheme;
+  const appTheme = {
+    ...baseTheme,
+    colors: {
+      ...baseTheme.colors,
+      primary: colors.primary,
+      background: colors.background,
+      card: colors.surface,
+      text: colors.text,
+      border: colors.border,
+      notification: colors.violet,
+    },
+  };
+
+  return (
+    <ThemeProvider value={appTheme}>
+      <SessionProvider>
+        <ProximityProvider>
+          <StatusBar style={isDark ? 'light' : 'dark'} />
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: colors.background },
+            }}
+          >
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="connexion" />
+            <Stack.Screen name="services" />
+            <Stack.Screen name="produits/[productId]" />
+            <Stack.Screen name="artisans/[artisanId]" />
+            <Stack.Screen name="boutiques/index" />
+            <Stack.Screen name="boutiques/[shopId]" />
+            <Stack.Screen name="espace/profil" />
+            <Stack.Screen name="espace/favoris" />
+            <Stack.Screen name="espace/demandes" />
+          </Stack>
+        </ProximityProvider>
+      </SessionProvider>
+    </ThemeProvider>
+  );
+}
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -49,30 +80,9 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <ThemeProvider value={appTheme}>
-        <SessionProvider>
-          <ProximityProvider>
-            <StatusBar style="dark" />
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: colors.background },
-              }}
-            >
-              <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="connexion" />
-              <Stack.Screen name="services" />
-              <Stack.Screen name="produits/[productId]" />
-              <Stack.Screen name="artisans/[artisanId]" />
-              <Stack.Screen name="boutiques/index" />
-              <Stack.Screen name="boutiques/[shopId]" />
-              <Stack.Screen name="espace/profil" />
-              <Stack.Screen name="espace/favoris" />
-              <Stack.Screen name="espace/demandes" />
-            </Stack>
-          </ProximityProvider>
-        </SessionProvider>
-      </ThemeProvider>
+      <ThemeModeProvider>
+        <ThemedNavigator />
+      </ThemeModeProvider>
     </SafeAreaProvider>
   );
 }

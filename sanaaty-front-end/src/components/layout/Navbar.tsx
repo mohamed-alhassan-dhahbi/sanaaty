@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Sana3tyLogo } from "@/components/brand/Sana3tyLogo";
+import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import type { SessionUser } from "@/lib/types";
 
 const NAV_ITEMS = [
@@ -18,6 +19,18 @@ export function Navbar() {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [user, setUser] = useState<SessionUser | null>(null);
+  const [isDark, setIsDark] = useState(false);
+
+  useEffect(() => {
+    const syncTheme = () => {
+      setIsDark(document.documentElement.classList.contains("dark"));
+    };
+    syncTheme();
+    window.addEventListener("sanaaty:theme-changed", syncTheme);
+    return () => {
+      window.removeEventListener("sanaaty:theme-changed", syncTheme);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -71,7 +84,7 @@ export function Navbar() {
           className="inline-flex items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
           aria-label="Accueil Sana3ty"
         >
-          <Sana3tyLogo variant="light" />
+          <Sana3tyLogo variant={isDark ? "dark" : "light"} />
         </Link>
 
         <nav
@@ -108,6 +121,7 @@ export function Navbar() {
         </nav>
 
         <div className="hidden md:flex md:items-center md:gap-2">
+          <ThemeToggle />
           {user ? (
             <>
               <span className="px-1 text-sm font-medium text-brand-black">
@@ -145,18 +159,21 @@ export function Navbar() {
           )}
         </div>
 
-        <button
-          type="button"
-          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-neutral-300 text-brand-primary md:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
-          aria-expanded={menuOpen}
-          aria-controls="mobile-nav"
-          aria-label={menuOpen ? "Fermer le menu" : "Ouvrir le menu"}
-          onClick={() => setMenuOpen((open) => !open)}
-        >
-          <span className="text-lg font-semibold" aria-hidden="true">
-            {menuOpen ? "✕" : "☰"}
-          </span>
-        </button>
+        <div className="flex items-center gap-2 md:hidden">
+          <ThemeToggle className="min-h-11 min-w-11" />
+          <button
+            type="button"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-neutral-300 text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+            aria-expanded={menuOpen}
+            aria-controls="mobile-nav"
+            aria-label={menuOpen ? "Fermer le menu" : "Ouvrir le menu"}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <span className="text-lg font-semibold" aria-hidden="true">
+              {menuOpen ? "✕" : "☰"}
+            </span>
+          </button>
+        </div>
       </div>
 
       {menuOpen && (
