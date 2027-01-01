@@ -25,6 +25,8 @@ import com.sanaaty.sanaaty_back_end.campaigns.enums.CampaignStatus;
 import com.sanaaty.sanaaty_back_end.campaigns.enums.CampaignTargetType;
 import com.sanaaty.sanaaty_back_end.campaigns.repository.AdCampaignEventRepository;
 import com.sanaaty.sanaaty_back_end.campaigns.repository.AdCampaignRepository;
+import com.sanaaty.sanaaty_back_end.notifications.enums.NotificationType;
+import com.sanaaty.sanaaty_back_end.notifications.service.NotificationService;
 import com.sanaaty.sanaaty_back_end.products.entity.Product;
 import com.sanaaty.sanaaty_back_end.products.enums.ProductModerationStatus;
 import com.sanaaty.sanaaty_back_end.products.enums.ProductPublicationStatus;
@@ -47,6 +49,7 @@ public class CampaignService {
     private final ProductRepository productRepository;
     private final CustomerRepository customerRepository;
     private final ArtisanRepository artisanRepository;
+    private final NotificationService notificationService;
 
     public CampaignService(
             AdCampaignRepository campaignRepository,
@@ -54,13 +57,15 @@ public class CampaignService {
             ShopRepository shopRepository,
             ProductRepository productRepository,
             CustomerRepository customerRepository,
-            ArtisanRepository artisanRepository) {
+            ArtisanRepository artisanRepository,
+            NotificationService notificationService) {
         this.campaignRepository = campaignRepository;
         this.eventRepository = eventRepository;
         this.shopRepository = shopRepository;
         this.productRepository = productRepository;
         this.customerRepository = customerRepository;
         this.artisanRepository = artisanRepository;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -117,7 +122,14 @@ public class CampaignService {
             throw conflict("Only draft campaigns can be submitted for approval.");
         }
         campaign.setStatus(CampaignStatus.PENDING_APPROVAL);
-        return toResponse(campaignRepository.saveAndFlush(campaign));
+        AdCampaign saved = campaignRepository.saveAndFlush(campaign);
+        notificationService.notifyAllAdmins(
+                NotificationType.ADMIN_NEW_CAMPAIGN,
+                "Nouvelle campagne à approuver",
+                "La campagne « " + saved.getTitle() + " » a été soumise pour validation.",
+                "CAMPAIGN",
+                saved.getId());
+        return toResponse(saved);
     }
 
     @Transactional(readOnly = true)

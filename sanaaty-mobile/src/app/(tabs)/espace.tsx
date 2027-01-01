@@ -33,6 +33,13 @@ const MENU_ITEMS = [
     icon: 'document-text-outline' as const,
     href: '/espace/demandes' as Href,
   },
+  {
+    key: 'notifications',
+    title: 'Notifications',
+    caption: 'Consulter vos alertes et mises à jour de statut.',
+    icon: 'notifications-outline' as const,
+    href: '/espace/notifications' as Href,
+  },
 ];
 
 export default function EspaceScreen() {
@@ -110,7 +117,9 @@ export default function EspaceScreen() {
 
   const isAdmin = user.role === 'ADMIN';
   const initials = `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase();
-  const visibleMenu = isAdmin ? MENU_ITEMS.filter((item) => item.key === 'profil') : MENU_ITEMS;
+  const visibleMenu = isAdmin
+    ? MENU_ITEMS.filter((item) => item.key === 'profil' || item.key === 'notifications')
+    : MENU_ITEMS;
 
   async function handleLogout() {
     setLoggingOut(true);

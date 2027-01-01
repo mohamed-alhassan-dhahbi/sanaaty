@@ -11,6 +11,8 @@ import com.sanaaty.sanaaty_back_end.auth.dto.response.AuthResponse;
 import com.sanaaty.sanaaty_back_end.auth.enums.AccountType;
 import com.sanaaty.sanaaty_back_end.auth.enums.EmailOtpPurpose;
 import com.sanaaty.sanaaty_back_end.auth.security.JwtService;
+import com.sanaaty.sanaaty_back_end.notifications.enums.NotificationType;
+import com.sanaaty.sanaaty_back_end.notifications.service.NotificationService;
 import com.sanaaty.sanaaty_back_end.users.entity.User;
 import com.sanaaty.sanaaty_back_end.users.entity.Admin;
 import com.sanaaty.sanaaty_back_end.users.entity.Artisan;
@@ -24,6 +26,7 @@ import com.sanaaty.sanaaty_back_end.users.repository.ArtisanRepository;
 import com.sanaaty.sanaaty_back_end.users.repository.CustomerRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.mail.MailException;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -56,6 +59,7 @@ public class AuthService {
     private final EmailOtpService emailOtpService;
     private final LoginRateLimiter loginRateLimiter;
     private final ArtisanProfileService artisanProfileService;
+    private final NotificationService notificationService;
 
     public AuthService(
             CustomerRepository customerRepository,
@@ -68,6 +72,24 @@ public class AuthService {
             EmailOtpService emailOtpService,
             LoginRateLimiter loginRateLimiter,
             ArtisanProfileService artisanProfileService) {
+        this(customerRepository, artisanRepository, adminRepository, passwordEncoder,
+                jwtService, authenticationManager, userDetailsService, emailOtpService,
+                loginRateLimiter, artisanProfileService, null);
+    }
+
+    @Autowired
+    public AuthService(
+            CustomerRepository customerRepository,
+            ArtisanRepository artisanRepository,
+            AdminRepository adminRepository,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService,
+            AuthenticationManager authenticationManager,
+            UserDetailsService userDetailsService,
+            EmailOtpService emailOtpService,
+            LoginRateLimiter loginRateLimiter,
+            ArtisanProfileService artisanProfileService,
+            NotificationService notificationService) {
         this.customerRepository = customerRepository;
         this.artisanRepository = artisanRepository;
         this.adminRepository = adminRepository;
@@ -78,6 +100,7 @@ public class AuthService {
         this.emailOtpService = emailOtpService;
         this.loginRateLimiter = loginRateLimiter;
         this.artisanProfileService = artisanProfileService;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -160,6 +183,15 @@ public class AuthService {
         }
 
         Artisan savedArtisan = artisanRepository.save(artisan);
+        if (notificationService != null) {
+            notificationService.notifyAllAdmins(
+                    NotificationType.ADMIN_NEW_ARTISAN,
+                    "Nouvel artisan inscrit",
+                    "L'artisan " + savedArtisan.getFirstName() + " " + savedArtisan.getLastName()
+                            + " est en attente de validation.",
+                    "ARTISAN",
+                    savedArtisan.getId());
+        }
         if (email != null) {
             emailOtpService.issue(savedArtisan, AccountType.ARTISAN, EmailOtpPurpose.EMAIL_VERIFICATION);
             return new AuthOperationResponse(REGISTRATION_ACCEPTED_MESSAGE);

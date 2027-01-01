@@ -19,6 +19,7 @@ export function Navbar() {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [user, setUser] = useState<SessionUser | null>(null);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [isDark, setIsDark] = useState(false);
 
   useEffect(() => {
@@ -64,6 +65,30 @@ export function Navbar() {
       );
     };
   }, [pathname]);
+
+  useEffect(() => {
+    if (!user) {
+      setUnreadCount(0);
+      return;
+    }
+    let active = true;
+    function loadUnread() {
+      fetch("/api/espace/notifications/unread-count", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: { unreadCount?: number } | null) => {
+          if (active && typeof data?.unreadCount === "number") {
+            setUnreadCount(data.unreadCount);
+          }
+        })
+        .catch(() => {});
+    }
+    loadUnread();
+    window.addEventListener("sanaaty:notifications-updated", loadUnread);
+    return () => {
+      active = false;
+      window.removeEventListener("sanaaty:notifications-updated", loadUnread);
+    };
+  }, [user, pathname]);
 
   async function handleLogout() {
     setMenuOpen(false);
@@ -124,6 +149,36 @@ export function Navbar() {
           <ThemeToggle />
           {user ? (
             <>
+              <Link
+                href="/espace/notifications"
+                aria-label={
+                  unreadCount > 0
+                    ? `Notifications (${unreadCount} non lues)`
+                    : "Notifications"
+                }
+                title="Notifications"
+                className="relative inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-neutral-300 text-brand-primary transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                  <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+                </svg>
+                {unreadCount > 0 && (
+                  <span className="absolute -right-1 -top-1 inline-flex min-w-5 items-center justify-center rounded-full bg-brand-violet px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
+              </Link>
               <span className="px-1 text-sm font-medium text-brand-black">
                 Bonjour, {user.firstName}
               </span>
@@ -160,6 +215,37 @@ export function Navbar() {
         </div>
 
         <div className="flex items-center gap-2 md:hidden">
+          {user && (
+            <Link
+              href="/espace/notifications"
+              aria-label={
+                unreadCount > 0
+                  ? `Notifications (${unreadCount} non lues)`
+                  : "Notifications"
+              }
+              className="relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-neutral-300 text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+              </svg>
+              {unreadCount > 0 && (
+                <span className="absolute -right-1 -top-1 inline-flex min-w-5 items-center justify-center rounded-full bg-brand-violet px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
+            </Link>
+          )}
           <ThemeToggle className="min-h-11 min-w-11" />
           <button
             type="button"

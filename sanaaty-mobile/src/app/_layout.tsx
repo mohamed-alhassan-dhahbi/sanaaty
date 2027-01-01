@@ -53,6 +53,7 @@ function ThemedNavigator() {
             <Stack.Screen name="espace/profil" />
             <Stack.Screen name="espace/favoris" />
             <Stack.Screen name="espace/demandes" />
+            <Stack.Screen name="espace/notifications" />
           </Stack>
         </ProximityProvider>
       </SessionProvider>

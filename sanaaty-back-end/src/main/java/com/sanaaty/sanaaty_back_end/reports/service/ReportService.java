@@ -14,6 +14,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.sanaaty.sanaaty_back_end.notifications.enums.NotificationType;
+import com.sanaaty.sanaaty_back_end.notifications.service.NotificationService;
 import com.sanaaty.sanaaty_back_end.products.entity.Product;
 import com.sanaaty.sanaaty_back_end.products.enums.ProductModerationStatus;
 import com.sanaaty.sanaaty_back_end.products.repository.ProductRepository;
@@ -50,6 +52,7 @@ public class ReportService {
     private final ShopRepository shopRepository;
     private final ProductRepository productRepository;
     private final ProductCatalogService productCatalogService;
+    private final NotificationService notificationService;
 
     public ReportService(
             ReportRepository reportRepository,
@@ -57,13 +60,15 @@ public class ReportService {
             ArtisanRepository artisanRepository,
             ShopRepository shopRepository,
             ProductRepository productRepository,
-            ProductCatalogService productCatalogService) {
+            ProductCatalogService productCatalogService,
+            NotificationService notificationService) {
         this.reportRepository = reportRepository;
         this.customerRepository = customerRepository;
         this.artisanRepository = artisanRepository;
         this.shopRepository = shopRepository;
         this.productRepository = productRepository;
         this.productCatalogService = productCatalogService;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -98,6 +103,13 @@ public class ReportService {
             productToFlag.setModerationStatus(ProductModerationStatus.REPORTED);
             productRepository.save(productToFlag);
         }
+
+        notificationService.notifyAllAdmins(
+                NotificationType.ADMIN_NEW_REPORT,
+                "Nouveau signalement",
+                "Un nouveau signalement (" + request.targetType() + " — " + request.reason() + ") a été soumis.",
+                "REPORT",
+                saved.getId());
 
         return ReportResponse.from(saved);
     }

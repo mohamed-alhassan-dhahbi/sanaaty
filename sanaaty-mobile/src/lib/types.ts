@@ -253,3 +253,31 @@ export interface ServiceRequest {
   status: ServiceRequestStatus;
   createdAt: string;
 }
+
+export type NotificationType =
+  | 'NEW_SERVICE_REQUEST'
+  | 'SERVICE_REQUEST_STATUS_CHANGED'
+  | 'ADMIN_NEW_ARTISAN'
+  | 'ADMIN_NEW_REPORT'
+  | 'ADMIN_NEW_CAMPAIGN';
+
+export interface NotificationItem {
+  id: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  referenceType: string | null;
+  referenceId: string | null;
+  read: boolean;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface NotificationPage {
+  items: NotificationItem[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  unreadCount: number;
+}

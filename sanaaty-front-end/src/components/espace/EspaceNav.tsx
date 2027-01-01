@@ -18,6 +18,7 @@ function tabsFor(role: UserRole): NavTab[] {
       { href: "/espace/admin/signalements", label: "Signalements" },
       { href: "/espace/admin/campagnes", label: "Campagnes" },
       { href: "/espace/admin/journal", label: "Journal" },
+      { href: "/espace/notifications", label: "Notifications" },
       { href: "/espace/profil", label: "Profil" },
     ];
   }
@@ -29,6 +30,7 @@ function tabsFor(role: UserRole): NavTab[] {
       href: "/espace/demandes",
       label: role === "ARTISAN" ? "Demandes reçues" : "Demandes",
     },
+    { href: "/espace/notifications", label: "Notifications" },
     { href: "/espace/boutique", label: "Boutique" },
     { href: "/espace/annonces", label: "Annonces" },
     { href: "/espace/campagnes", label: "Campagnes" },

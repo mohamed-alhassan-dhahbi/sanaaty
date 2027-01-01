@@ -11,6 +11,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.sanaaty.sanaaty_back_end.notifications.enums.NotificationType;
+import com.sanaaty.sanaaty_back_end.notifications.service.NotificationService;
 import com.sanaaty.sanaaty_back_end.requests.dto.request.CreateServiceRequestRequest;
 import com.sanaaty.sanaaty_back_end.requests.dto.response.ServiceRequestHistoryResponse;
 import com.sanaaty.sanaaty_back_end.requests.dto.response.ServiceRequestResponse;
@@ -32,14 +34,17 @@ public class ServiceRequestService {
     private final CustomerRepository customerRepository;
     private final ArtisanRepository artisanRepository;
     private final ServiceRequestRepository serviceRequestRepository;
+    private final NotificationService notificationService;
 
     public ServiceRequestService(
             CustomerRepository customerRepository,
             ArtisanRepository artisanRepository,
-            ServiceRequestRepository serviceRequestRepository) {
+            ServiceRequestRepository serviceRequestRepository,
+            NotificationService notificationService) {
         this.customerRepository = customerRepository;
         this.artisanRepository = artisanRepository;
         this.serviceRequestRepository = serviceRequestRepository;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -64,7 +69,16 @@ public class ServiceRequestService {
         serviceRequest.setPreferredEndDate(request.preferredEndDate());
         serviceRequest.setStatus(ServiceRequestStatus.NEW);
 
-        return ServiceRequestResponse.from(serviceRequestRepository.saveAndFlush(serviceRequest));
+        ServiceRequest saved = serviceRequestRepository.saveAndFlush(serviceRequest);
+        notificationService.notifyArtisan(
+                artisan,
+                NotificationType.NEW_SERVICE_REQUEST,
+                "Nouvelle demande de service",
+                customer.getFirstName() + " " + customer.getLastName()
+                        + " vous a envoyé une demande à " + saved.getLocationCity() + ".",
+                "SERVICE_REQUEST",
+                saved.getId());
+        return ServiceRequestResponse.from(saved);
     }
 
     @Transactional(readOnly = true)
@@ -93,7 +107,7 @@ public class ServiceRequestService {
                 .findAllByArtisan_Id(artisan.getId(), pageable(page, size));
         requests.getContent().stream()
                 .filter(request -> request.getStatus() == ServiceRequestStatus.NEW)
-                .forEach(request -> request.setStatus(ServiceRequestStatus.CONSULTED));
+                .forEach(request -> markConsulted(request));
 
         return ServiceRequestHistoryResponse.from(requests.map(ServiceRequestResponse::from));
     }
@@ -110,6 +124,8 @@ public class ServiceRequestService {
         ServiceRequest request = findArtisanRequest(authentication, requestId);
         requireStatus(request, ServiceRequestStatus.CONSULTED);
         request.setStatus(ServiceRequestStatus.ACCEPTED);
+        notifyCustomerStatusChange(request, "Demande acceptée",
+                "L'artisan " + artisanDisplayName(request) + " a accepté votre demande de service.");
         return ServiceRequestResponse.from(request);
     }
 
@@ -118,6 +134,8 @@ public class ServiceRequestService {
         ServiceRequest request = findArtisanRequest(authentication, requestId);
         requireStatus(request, ServiceRequestStatus.CONSULTED);
         request.setStatus(ServiceRequestStatus.REFUSED);
+        notifyCustomerStatusChange(request, "Demande refusée",
+                "L'artisan " + artisanDisplayName(request) + " a refusé votre demande de service.");
         return ServiceRequestResponse.from(request);
     }
 
@@ -126,6 +144,8 @@ public class ServiceRequestService {
         ServiceRequest request = findArtisanRequest(authentication, requestId);
         requireStatus(request, ServiceRequestStatus.ACCEPTED);
         request.setStatus(ServiceRequestStatus.CLOSED);
+        notifyCustomerStatusChange(request, "Demande clôturée",
+                "L'artisan " + artisanDisplayName(request) + " a clôturé votre demande de service.");
         return ServiceRequestResponse.from(request);
     }
 
@@ -133,6 +153,8 @@ public class ServiceRequestService {
     public ServiceRequestResponse cancelAsArtisan(Authentication authentication, UUID requestId) {
         ServiceRequest request = findArtisanRequest(authentication, requestId);
         cancel(request);
+        notifyCustomerStatusChange(request, "Demande annulée",
+                "L'artisan " + artisanDisplayName(request) + " a annulé la demande de service.");
         return ServiceRequestResponse.from(request);
     }
 
@@ -144,6 +166,14 @@ public class ServiceRequestService {
                 .findByIdAndCustomer_Id(requestId, customer.getId())
                 .orElseThrow(() -> notFound(REQUEST_NOT_FOUND));
         cancel(request);
+        notificationService.notifyArtisan(
+                request.getArtisan(),
+                NotificationType.SERVICE_REQUEST_STATUS_CHANGED,
+                "Demande annulée par le client",
+                customer.getFirstName() + " " + customer.getLastName()
+                        + " a annulé sa demande de service.",
+                "SERVICE_REQUEST",
+                request.getId());
         return ServiceRequestResponse.from(request);
     }
 
@@ -183,7 +213,26 @@ public class ServiceRequestService {
     private void markConsulted(ServiceRequest request) {
         if (request.getStatus() == ServiceRequestStatus.NEW) {
             request.setStatus(ServiceRequestStatus.CONSULTED);
+            notifyCustomerStatusChange(
+                    request,
+                    "Demande consultée",
+                    "L'artisan " + artisanDisplayName(request) + " a consulté votre demande de service.");
         }
+    }
+
+    private void notifyCustomerStatusChange(ServiceRequest request, String title, String message) {
+        notificationService.notifyCustomer(
+                request.getCustomer(),
+                NotificationType.SERVICE_REQUEST_STATUS_CHANGED,
+                title,
+                message,
+                "SERVICE_REQUEST",
+                request.getId());
+    }
+
+    private String artisanDisplayName(ServiceRequest request) {
+        Artisan artisan = request.getArtisan();
+        return artisan.getFirstName() + " " + artisan.getLastName();
     }
 
     private void requireStatus(ServiceRequest request, ServiceRequestStatus expectedStatus) {

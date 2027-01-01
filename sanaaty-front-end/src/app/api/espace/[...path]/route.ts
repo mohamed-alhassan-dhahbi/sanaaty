@@ -63,6 +63,13 @@ const ALLOWED_ROUTES: { method: string; pattern: RegExp }[] = [
     method: "PATCH",
     pattern: new RegExp(`^campaigns\\/${UUID_SEGMENT}\\/submit$`),
   },
+  { method: "GET", pattern: /^notifications$/ },
+  { method: "GET", pattern: /^notifications\/unread-count$/ },
+  {
+    method: "PATCH",
+    pattern: new RegExp(`^notifications\\/${UUID_SEGMENT}\\/read$`),
+  },
+  { method: "POST", pattern: /^notifications\/read-all$/ },
   { method: "GET", pattern: /^admin\/dashboard$/ },
   { method: "GET", pattern: /^admin\/customers$/ },
   {
